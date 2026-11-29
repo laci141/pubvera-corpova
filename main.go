@@ -1079,9 +1079,7 @@ func truncate(s string, max int) string {
 // quoteToken quotes a short untrusted token for safe inclusion in an error
 // message, stripping control bytes so it can't echo terminal escapes.
 func quoteToken(s string) string {
-	if len(s) > 40 {
-		s = s[:40]
-	}
+	s = truncateUTF8(s, 40)
 	return "\"" + strings.Map(func(r rune) rune {
 		if r < 0x20 {
 			return '?'
