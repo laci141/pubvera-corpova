@@ -895,8 +895,9 @@ func runCLIOnce(ctx context.Context, args []string) ([]byte, error) {
 	return raw, nil
 }
 
-// decodePOST enforces POST + decodes a JSON body into dst. On any failure it
-// writes the response and returns false.
+// decodePOST enforces POST + decodes a JSON body into dst. The body is capped at
+// 1 MB (413 beyond that) and must hold exactly one JSON value: data after it is
+// rejected. On any failure it writes the response and returns false.
 func decodePOST(w http.ResponseWriter, r *http.Request, dst any) bool {
 	if r.Method != http.MethodPost {
 		writeError(w, http.StatusMethodNotAllowed, "use POST")
@@ -904,10 +905,30 @@ func decodePOST(w http.ResponseWriter, r *http.Request, dst any) bool {
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	if err := dec.Decode(dst); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
+		writeDecodeError(w, err)
+		return false
+	}
+	// Decode stops after the first JSON value, so anything left in the body would
+	// be silently ignored. Whitespace is fine; a second value or garbage is not.
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		if err == nil {
+			err = errors.New("unexpected data after the request object")
+		}
+		writeDecodeError(w, err)
 		return false
 	}
 	return true
+}
+
+// writeDecodeError answers a failed body read: 413 when the 1 MB cap was hit,
+// 400 for everything else.
+func writeDecodeError(w http.ResponseWriter, err error) {
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		writeError(w, http.StatusRequestEntityTooLarge, "request body too large")
+		return
+	}
+	writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
 }
 
 // ---- single-claim endpoints (consensus, evidence, gaps, controversies) ------
