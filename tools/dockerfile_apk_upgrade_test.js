@@ -1,13 +1,17 @@
-// Runtime apk upgrade test (OpenSSL CVEs fixed in 3.5.9-r1, plus zlib).
+// Runtime apk upgrade test (OpenSSL CVEs fixed in 3.5.9-r1, zlib, and busybox
+// CVE-2026-140044 fixed in 1.37.0-r32).
 //
 // Run: node tools/dockerfile_apk_upgrade_test.js [path/to/Dockerfile]
 //
 // grype (--only-fixed --fail-on high) reported libcrypto3 and libssl3
-// 3.5.9-r0 in the alpine:3.24 runtime image; the fix is 3.5.9-r1. This static
+// 3.5.9-r0 in the alpine:3.24 runtime image; the fix is 3.5.9-r1. grype 0.122.1
+// also reported busybox CVE-2026-140044 (fixed in 1.37.0-r32), so busybox,
+// busybox-binsh and ssl_client are upgraded by name too. This static
 // check reads the Dockerfile and asserts, for the final stage (after the last
 // FROM):
 //   (a) exactly one non-comment line contains "apk upgrade";
-//   (b) that line contains --no-cache, zlib, libcrypto3 and libssl3;
+//   (b) that line contains --no-cache, zlib, libcrypto3, libssl3, busybox,
+//       busybox-binsh and ssl_client (whole words);
 //   (c) no "apk upgrade" anywhere is without a package name.
 "use strict";
 const fs = require("fs");
@@ -43,7 +47,7 @@ const finalUpgrades = lines.slice(lastFrom).filter((l) => isCode(l) && l.include
 check("(a) exactly one apk upgrade line in the final stage (found " + finalUpgrades.length + ")", finalUpgrades.length === 1);
 
 const line = finalUpgrades[0] || "";
-for (const want of ["--no-cache", "zlib", "libcrypto3", "libssl3"]) {
+for (const want of ["--no-cache", "zlib", "libcrypto3", "libssl3", "busybox", "busybox-binsh", "ssl_client"]) {
   const words = line.split(" ").filter((w) => w !== "");
   check("(b) apk upgrade line contains " + want, words.includes(want));
 }
