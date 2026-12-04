@@ -218,7 +218,9 @@ const (
 	srvIdleTimeout = 120 * time.Second
 )
 
-func main() {
+// newMux is the one route table. It lives outside main() so a test can send a
+// request through exactly the routes the server serves.
+func newMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handleRoot)
 	mux.HandleFunc("/api/consensus", handleConsensus)
@@ -226,6 +228,12 @@ func main() {
 	mux.HandleFunc("/api/compare", handleCompare)
 	mux.HandleFunc("/api/gaps", handleGaps)
 	mux.HandleFunc("/api/controversies", handleControversies)
+	mux.Handle("/mcp", newMCPHandler())
+	return mux
+}
+
+func main() {
+	mux := newMux()
 
 	// Address resolution, in priority order:
 	//   1. $ADDR  — explicit override (host:port), used locally.
@@ -579,30 +587,10 @@ func runCLIJSON(w http.ResponseWriter, r *http.Request, b byok, endpoint string,
 	// payload (OpenAlex search + heuristic scoring) is identical for every caller
 	// and safe to share. The LLM synthesis below is per-caller and is never
 	// cached — it still runs on every request, hit or miss.
-	var raw []byte
-	if cacheKey != "" {
-		if cached, ok := cacheStore.Get(ctx, cacheKey); ok {
-			// A stored payload that is not valid JSON (truncated write, foreign
-			// key collision) is treated as a miss rather than served: a cache can
-			// only ever make the response faster, never different.
-			if json.Valid(cached) {
-				raw = cached
-			} else {
-				log.Printf("cache: entry %s is not valid JSON, recomputing", cacheKey)
-			}
-		}
-	}
-
-	if raw == nil {
-		var ok bool
-		// The cache write moved INTO the shared run (see runCLIRaw): it belongs
-		// to the run that produced the bytes, not to whichever caller happens to
-		// still be waiting when it finishes. That is what keeps N concurrent
-		// callers at one CLI run AND one cache write instead of N of each.
-		raw, ok = runCLIRaw(ctx, w, b, cacheKey, args)
-		if !ok {
-			return // runCLIRaw already wrote the error response
-		}
+	raw, err := runSharedCLI(ctx, cacheKey, args)
+	if err != nil {
+		writeCLIError(w, b, err)
+		return
 	}
 
 	resp := consensusResponse{
@@ -763,23 +751,42 @@ func recordUsage(r *http.Request, kind, model string, inputTokens, outputTokens 
 	}
 }
 
-// runCLIRaw returns the CLI payload for one request — the cache's miss path,
-// factored out of runCLIJSON so that a cache HIT skips spawning a child process
-// entirely. On failure it writes the HTTP error itself and returns false, so the
-// caller only has to return.
+// runSharedCLI returns the keyless CLI payload for one cache key: from the cache
+// when it holds valid JSON, else from a run shared with every concurrent caller
+// of the same key. The web handlers (runCLIJSON) and the /mcp tools (mcp.go)
+// both call it, so they share the Redis cache, the single-flight group and the
+// four CLI slots. A failure is returned, never written: each caller turns it
+// into its own response (writeCLIError for the web, mcpCLIError for /mcp).
 //
-// It no longer necessarily RUNS the CLI. Concurrent callers of the same key
+// A stored payload that is not valid JSON (truncated write, foreign key
+// collision) is treated as a miss rather than served: a cache can only ever
+// make the response faster, never different.
+//
+// A miss does not necessarily RUN the CLI. Concurrent callers of the same key
 // share one run (singleflight.go): the first starts it, the rest wait for it and
 // receive its bytes. Sharing is safe precisely because the child is keyless —
 // the same argument that makes the payload cacheable across callers makes it
 // shareable between simultaneous ones. Callers of different keys never wait on
 // each other.
 //
-// Note what is deliberately absent: no Redis error can reach this function's
-// HTTP response. cacheStore.Set is fire-and-forget inside the run, so the worst
-// a broken cache can do is make every request take this route — precisely how
-// the server behaved before the cache existed.
-func runCLIRaw(ctx context.Context, w http.ResponseWriter, b byok, cacheKey string, args []string) ([]byte, bool) {
+// The cache write is INSIDE the shared run: it belongs to the run that produced
+// the bytes, not to whichever caller happens to still be waiting when it
+// finishes. That is what keeps N concurrent callers at one CLI run AND one
+// cache write instead of N of each.
+//
+// Note what is deliberately absent: no Redis error can reach a caller.
+// cacheStore.Set is fire-and-forget inside the run, so the worst a broken cache
+// can do is make every request take the run — precisely how the server behaved
+// before the cache existed.
+func runSharedCLI(ctx context.Context, cacheKey string, args []string) ([]byte, error) {
+	if cacheKey != "" {
+		if cached, ok := cacheStore.Get(ctx, cacheKey); ok {
+			if json.Valid(cached) {
+				return cached, nil
+			}
+			log.Printf("cache: entry %s is not valid JSON, recomputing", cacheKey)
+		}
+	}
 	raw, _, err := cliFlight.Do(ctx, cacheKey, func(runCtx context.Context) ([]byte, error) {
 		// The slot is taken INSIDE the shared run, not around it. A caller that
 		// joins an in-flight run spawns no process, so charging it a slot would
@@ -800,11 +807,7 @@ func runCLIRaw(ctx context.Context, w http.ResponseWriter, b byok, cacheKey stri
 		}
 		return out, nil
 	})
-	if err != nil {
-		writeCLIError(w, b, err)
-		return nil, false
-	}
-	return raw, true
+	return raw, err
 }
 
 // cliError is a CLI-leg failure with the HTTP status it should produce. It is

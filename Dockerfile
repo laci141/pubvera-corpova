@@ -15,7 +15,7 @@
 # pubvera-recallis (measured 2026-09-24), and CI now fails on that.
 #
 # Stage 2 builds the web server for linux/amd64 from all root *.go files
-# (main.go + providers.go).
+# (main.go, providers.go, mcp.go and the rest).
 ARG PP_LIBRARY_COMMIT=a6cab608f1eaf6b63bf9f8757ef69654f977ce2e
 
 # ---- Stage 1: build the CLI from upstream source -----------------------------
@@ -25,11 +25,14 @@ RUN CGO_ENABLED=0 go install -trimpath \
     github.com/mvanhorn/printing-press-library/library/other/scientific-consensus/cmd/scientific-consensus-pp-cli@${PP_LIBRARY_COMMIT}
 
 # ---- Stage 2: build the web server ------------------------------------------
-# The web module is stdlib-only, so it has no go.sum and `go mod download` is a
-# no-op — copy just go.mod.
+# The web module is no longer stdlib-only: the /mcp endpoint (mcp.go) uses the
+# MCP go-sdk, so go.mod and go.sum are copied and the modules downloaded first,
+# in their own layer, like pubvera-retractis. A change to the Go sources alone
+# then reuses that layer.
 FROM golang:1.27.4-alpine AS web-builder
 WORKDIR /build
-COPY go.mod ./
+COPY go.mod go.sum ./
+RUN go mod download
 COPY *.go ./
 # The CalVer version from the release workflow; "dev" for any other build.
 # -X names the variable main.appVersion: for package main the linker uses
