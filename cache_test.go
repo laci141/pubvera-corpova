@@ -703,7 +703,7 @@ func TestCacheSkipsOversizedPayload(t *testing.T) {
 // buildStubCLI compiles a stand-in for the child CLI: it appends a line to a
 // counter file on every run and prints a fixed JSON payload. This keeps the
 // handler tests hermetic — no OpenAlex, no network — while still exercising the
-// real exec path in runCLIRaw.
+// real exec path in runCLIOnce.
 func buildStubCLI(t *testing.T, counterPath string) string {
 	t.Helper()
 	dir := t.TempDir()

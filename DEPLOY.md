@@ -32,7 +32,7 @@ Corpova runs on the Hetzner VPS `pubvera-01`, not on a hosting platform.
 | container | `corpova` |
 | image | `ghcr.io/laci141/pubvera-corpova:latest` (also tagged with the commit SHA) |
 | port | `PORT=8090`, published on the host's `127.0.0.1:8090` only |
-| front | Caddy terminates HTTPS; `/api/*` passes `forward_auth` (auth service on `127.0.0.1:6000`) |
+| front | Caddy terminates HTTPS; `/api/*` passes `forward_auth` (auth service on `127.0.0.1:6000`); `/mcp*` is gated by client IP instead (see "MCP endpoint") |
 
 ### How a change reaches production
 
@@ -70,6 +70,33 @@ curl $BASE/healthz
 curl -X POST $BASE/api/consensus \
   -H "Content-Type: application/json" \
   -d '{"claim":"coffee improves alertness","limit":15}'
+```
+
+### MCP endpoint (`/mcp`)
+
+Corpova also serves a read-only, keyless remote MCP endpoint (Streamable HTTP,
+stateless) from the same container at `127.0.0.1:8090/mcp`. Five tools:
+`assess_claim`, `evidence_pyramid`, `evidence_gaps`, `check_controversy`,
+`compare_claims`. It never uses an LLM key and never reads `X-Pubvera-Tier`;
+every result starts with a `notice` field that says the labels and scores come
+from keyword rules.
+
+Caddy has a `handle /mcp*` block before the catch-all `handle`, outside
+`forward_auth`. It admits only the Anthropic egress range `160.79.104.0/21` and
+answers 403 to everyone else. The block lives in the pubvera-infra repo
+(`caddy/Caddyfile`). Copying it by hand on the server without updating that
+repo makes them differ.
+
+Verify (on the server):
+
+```bash
+# 1. Caddy refuses a non-Anthropic client: must print 403. A plain curl from the
+#    server goes through Cloudflare and proves nothing, hence --resolve.
+curl -s -o /dev/null -w '%{http_code}' --resolve corpova.pubvera.com:443:127.0.0.1 -X POST https://corpova.pubvera.com/mcp
+
+# 2. One log line per tool call (tool, limit, status, bytes, ms); the claim text
+#    is never logged.
+docker logs corpova --since 15m 2>&1 | grep 'mcp: tool='
 ```
 
 ## BYOK LLM Providers
