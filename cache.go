@@ -222,10 +222,11 @@ const (
 var cacheStore *redisCache
 
 // redisCache is a minimal, dependency-free Redis client: GET, SET ... EX, PING,
-// AUTH over RESP2. Hand-rolled on purpose — the web module is stdlib-only (no
-// go.sum, and the Dockerfile's build stage never runs `go mod download`), so a
-// client library would mean a new dependency, a lockfile and a build change for
-// four commands.
+// AUTH over RESP2. Hand-rolled on purpose — four commands do not justify a
+// Redis client library and the dependency tree that comes with it. The module
+// has one dependency, the MCP SDK (see mcp.go), so go.sum exists and the
+// Dockerfile's build stage runs `go mod download`; that is no reason to add a
+// second dependency for four commands.
 type redisCache struct {
 	addr     string
 	password string

@@ -67,11 +67,13 @@ check("(d) no apk upgrade without a package name (found " + bareUpgrade.length +
 // endpoint, whose web-builder stage now copies go.sum and runs go mod download
 // (was b85bc72b0f1f). CI runs the PR merge commit, so this pin must match
 // origin/main's build stages; re-pin it when main changes them.
+// Re-pinned on 2026-12-09 for the PP_LIBRARY_COMMIT bump to ef6726233ef7
+// (was 9c736cce2146): the pin line sits before the first FROM.
 const buildStages = lines.slice(0, lastFrom).join("\n") + "\n";
 const hash = crypto.createHash("sha256").update(buildStages).digest("hex");
 check(
   "(e) build stages unchanged (sha256 " + hash.slice(0, 12) + ")",
-  hash === "9c736cce2146682ee19aa1fdbe319810e2862b238ef59efda5c3df0f7861eac9"
+  hash === "6bed68f2fec2cc0c5cf22b7be9679a06b31d46023312d74add175f6e7522277f"
 );
 
 if (failed) {
