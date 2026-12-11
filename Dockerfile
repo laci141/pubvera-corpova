@@ -19,7 +19,7 @@
 ARG PP_LIBRARY_COMMIT=ef6726233ef7a699a957c9a1a0047bda9cb4ba5b
 
 # ---- Stage 1: build the CLI from upstream source -----------------------------
-FROM golang:1.27.4-alpine AS cli-builder
+FROM golang:1.27.5-alpine AS cli-builder
 ARG PP_LIBRARY_COMMIT
 RUN CGO_ENABLED=0 go install -trimpath \
     github.com/mvanhorn/printing-press-library/library/other/scientific-consensus/cmd/scientific-consensus-pp-cli@${PP_LIBRARY_COMMIT}
@@ -29,7 +29,7 @@ RUN CGO_ENABLED=0 go install -trimpath \
 # MCP go-sdk, so go.mod and go.sum are copied and the modules downloaded first,
 # in their own layer, like pubvera-retractis. A change to the Go sources alone
 # then reuses that layer.
-FROM golang:1.27.4-alpine AS web-builder
+FROM golang:1.27.5-alpine AS web-builder
 WORKDIR /build
 COPY go.mod go.sum ./
 RUN go mod download
