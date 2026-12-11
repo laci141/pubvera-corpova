@@ -20,7 +20,7 @@ const crypto = require("crypto");
 // strip a BOM, CRLF/CR -> LF, drop trailing newlines.
 const src = fs
   .readFileSync(path.join(__dirname, "..", "Dockerfile"), "utf8")
-  .replace(/^﻿/, "")
+  .replace(/^\uFEFF/, "")
   .replace(/\r\n?/g, "\n")
   .replace(/\n+$/, "");
 const lines = src.split("\n");
@@ -69,11 +69,13 @@ check("(d) no apk upgrade without a package name (found " + bareUpgrade.length +
 // origin/main's build stages; re-pin it when main changes them.
 // Re-pinned on 2026-12-09 for the PP_LIBRARY_COMMIT bump to ef6726233ef7
 // (was 9c736cce2146): the pin line sits before the first FROM.
+// Re-pinned on 2026-12-11 for the Go 1.27.4 -> 1.27.5 builder bump
+// (GO-2026-7052, -7051, -7049, -7038; was 6bed68f2fec2).
 const buildStages = lines.slice(0, lastFrom).join("\n") + "\n";
 const hash = crypto.createHash("sha256").update(buildStages).digest("hex");
 check(
   "(e) build stages unchanged (sha256 " + hash.slice(0, 12) + ")",
-  hash === "6bed68f2fec2cc0c5cf22b7be9679a06b31d46023312d74add175f6e7522277f"
+  hash === "d59f00a93222d2e25b4d067f6dccd472f8e71df4908ab77f73218900089e60de"
 );
 
 if (failed) {
