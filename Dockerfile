@@ -15,21 +15,24 @@
 # pubvera-recallis (measured 2026-09-24), and CI now fails on that.
 #
 # Stage 2 builds the web server for linux/amd64 from all root *.go files
-# (main.go + providers.go).
-ARG PP_LIBRARY_COMMIT=a6cab608f1eaf6b63bf9f8757ef69654f977ce2e
+# (main.go, providers.go, mcp.go and the rest).
+ARG PP_LIBRARY_COMMIT=ef6726233ef7a699a957c9a1a0047bda9cb4ba5b
 
 # ---- Stage 1: build the CLI from upstream source -----------------------------
-FROM golang:1.27.4-alpine AS cli-builder
+FROM golang:1.27.5-alpine AS cli-builder
 ARG PP_LIBRARY_COMMIT
 RUN CGO_ENABLED=0 go install -trimpath \
     github.com/mvanhorn/printing-press-library/library/other/scientific-consensus/cmd/scientific-consensus-pp-cli@${PP_LIBRARY_COMMIT}
 
 # ---- Stage 2: build the web server ------------------------------------------
-# The web module is stdlib-only, so it has no go.sum and `go mod download` is a
-# no-op — copy just go.mod.
-FROM golang:1.27.4-alpine AS web-builder
+# The web module is no longer stdlib-only: the /mcp endpoint (mcp.go) uses the
+# MCP go-sdk, so go.mod and go.sum are copied and the modules downloaded first,
+# in their own layer, like pubvera-retractis. A change to the Go sources alone
+# then reuses that layer.
+FROM golang:1.27.5-alpine AS web-builder
 WORKDIR /build
-COPY go.mod ./
+COPY go.mod go.sum ./
+RUN go mod download
 COPY *.go ./
 # The CalVer version from the release workflow; "dev" for any other build.
 # -X names the variable main.appVersion: for package main the linker uses
@@ -45,7 +48,14 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-X main.a
 FROM alpine:3.24
 # ca-certificates: the CLI makes HTTPS calls to PubMed/OpenAlex/Crossref and,
 # when a BYOK key is supplied, to the LLM providers.
-RUN apk add --no-cache ca-certificates && adduser -D -u 10001 app
+# zlib is upgraded by name for CVE-2026-4738 (1.3.2-r1 -> 1.4-r0, measured in
+# the live container); a bare apk upgrade would pull in every package.
+# libcrypto3 and libssl3 are upgraded by name for the OpenSSL CVEs fixed in
+# 3.5.9-r1 (grype reported 3.5.9-r0); a bare apk upgrade is still avoided.
+# busybox, busybox-binsh and ssl_client are upgraded by name for busybox
+# CVE-2026-140044 (fixed in 1.37.0-r32, measured with grype 0.122.1 on
+# 2026-12-02 for pubvera-bibliovera); a bare apk upgrade is still avoided.
+RUN apk add --no-cache ca-certificates && apk upgrade --no-cache zlib libcrypto3 libssl3 busybox busybox-binsh ssl_client && adduser -D -u 10001 app
 WORKDIR /app
 COPY --from=web-builder /out/server ./server
 COPY --from=cli-builder /go/bin/scientific-consensus-pp-cli ./bin/scientific-consensus-pp-cli

@@ -33,6 +33,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // llmTimeout bounds the single synthesis call; it must fit inside the 120s
@@ -66,9 +67,9 @@ type providerSpec struct {
 // openrouter is a meta-provider: its model string selects any hosted model
 // (including :free ones), so the UI treats model as effectively required there.
 var providers = map[string]providerSpec{
-	"anthropic":  {"https://api.anthropic.com/v1", "claude-haiku-5-5", styleAnthropic, false},
-	"openai":     {"https://api.openai.com/v1", "gpt-6-luna", styleOpenAI, false},
-	"gemini":     {"https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash", styleOpenAI, false},
+	"anthropic":  {"https://api.anthropic.com/v1", "claude-sonnet-5-5", styleAnthropic, false},
+	"openai":     {"https://api.openai.com/v1", "gpt-6.2-sol", styleOpenAI, false},
+	"gemini":     {"https://generativelanguage.googleapis.com/v1beta/openai", "gemini-4-hydrogen", styleOpenAI, false},
 	"groq":       {"https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", styleOpenAI, false},
 	"mistral":    {"https://api.mistral.ai/v1", "mistral-small-latest", styleOpenAI, false},
 	"deepseek":   {"https://api.deepseek.com", "deepseek-flash", styleOpenAI, false},
@@ -147,6 +148,25 @@ type excludedStudy struct {
 	Reason string `json:"reason"`
 	DOI    string `json:"doi,omitempty"`
 }
+
+// studyStance is the model's per-study verdict for one study it KEPT, judged
+// from that study's own abstract against the claim. It sits next to the CLI's
+// heuristic stance and never replaces it: the heuristic stays the reproducible
+// score, this is a second opinion the user can compare row by row. Measured
+// reason for it (Laci's 2026-10-16 SciFact run): heuristic 14/37 correct with
+// 0/12 refuting right, LLM 32/37. Claim is "A" or "B" on a comparison (which
+// claim's list the study was judged under) and empty otherwise.
+type studyStance struct {
+	Title  string `json:"title"`
+	DOI    string `json:"doi,omitempty"`
+	Claim  string `json:"claim,omitempty"`
+	Stance string `json:"stance"` // supports | refutes | mixed | unclear
+	Reason string `json:"reason,omitempty"`
+}
+
+// maxStudyStances caps the list like the other model-filled lists: the prompt
+// sends at most maxStudiesForLLM studies per claim, two claims on a compare.
+const maxStudyStances = 60
 
 // keyEvidencePoint is one key_evidence entry: the short point the model wrote,
 // plus the DOI of the study that point cites when it cites a single study. DOI
@@ -233,6 +253,9 @@ type llmSynthesis struct {
 	Reasoning       string          `json:"reasoning"`
 	KeyEvidence     keyEvidenceList `json:"key_evidence"`
 	ExcludedStudies []excludedStudy `json:"excluded_studies"`
+	// StudyStances is one entry per kept study; see studyStance. Omitted when
+	// the model returned none, so older clients see the same payload as before.
+	StudyStances []studyStance `json:"study_stances,omitempty"`
 	// Contradictions names the studies the model filed under excluded_studies
 	// and then cited in key_evidence anyway. It is a report, never a repair:
 	// both lists still reach the client exactly as the model returned them and
@@ -455,13 +478,21 @@ func synthesisPrompt(endpoint string, claims []string, cliJSON []byte) string {
 		"5. If too few genuinely relevant studies remain, say so and use stance \"insufficient\".\n" +
 		"6. When the tool output contains TWO claims (a comparison with claim_a and claim_b), apply steps 1-4 EQUALLY and INDEPENDENTLY to BOTH claims' study lists: examine every study under each claim with the same rigor, and put the studies you exclude from EITHER claim together into the single flat excluded_studies array. Do not neglect the second claim's studies.\n\n" +
 		"Respond with ONLY a JSON object, no markdown fences, with exactly these fields:\n" +
-		`{"stance":"supports|refutes|mixed|insufficient","confidence":0.0,"reasoning":"2-4 sentence synthesis based only on the studies you kept","key_evidence":[{"point":"short point referencing specific numbers or studies you kept","doi":"DOI of the study this point cites, copied from the tool output, or empty string if the point cites no single study"}],"excluded_studies":[{"title":"study title copied from the tool output","doi":"DOI of the study, copied from the tool output, empty string when the tool output has none","reason":"short reason, e.g. off-topic: about X not the claim / animal model only / in-vitro only / different substance"}]}` + "\n" +
+		`{"stance":"supports|refutes|mixed|insufficient","confidence":0.0,"reasoning":"2-4 sentence synthesis based only on the studies you kept","key_evidence":[{"point":"short point referencing specific numbers or studies you kept","doi":"DOI of the study this point cites, copied from the tool output, or empty string if the point cites no single study"}],"excluded_studies":[{"title":"study title copied from the tool output","doi":"DOI of the study, copied from the tool output, empty string when the tool output has none","reason":"short reason, e.g. off-topic: about X not the claim / animal model only / in-vitro only / different substance"}],"study_stances":[{"title":"study title copied from the tool output","doi":"DOI copied from the tool output, or empty string","claim":"A or B for a comparison (the claim whose list the study is under), empty string otherwise","stance":"supports|refutes|mixed|unclear","reason":"at most 12 words: what this study's abstract reports about the claim's outcome"}]}` + "\n" +
+		"study_stances: give ONE entry for EVERY study you kept (every study not in excluded_studies), judged ONLY from that study's own abstract against the claim — not from its title, not from the tool's \"stance\" field, and not from your overall verdict. Use \"refutes\" when the abstract's result contradicts the claim (for a claim that X improves, reduces or causes Y, a reported null or non-significant result on Y contradicts it), \"mixed\" when it reports results both ways, and \"unclear\" when the abstract is empty or does not report the claim's outcome. Never list an excluded study in study_stances.\n" +
 		"Give 3-5 key_evidence entries. stance is your overall verdict on claim 1 (for comparisons, weigh both claims and explain in reasoning). confidence is 0-1. Leave excluded_studies as [] only if every study is genuinely relevant. " +
 		"Never attribute an outcome to a study that its abstract does not report measuring. " +
 		"excluded_studies must contain ONLY studies you actually discarded and did NOT use for your stance, confidence, or key_evidence; a study you cite as evidence must never appear there, and lower evidence tier is never by itself a reason to exclude. " +
 		"If you want to note a study's limitations while still using it, put that in reasoning, not in excluded_studies.")
 	return b.String()
 }
+
+// anthropicMaxTokens is the Anthropic output ceiling. 1024 once truncated the
+// verbose models mid-object; 4096 held the verdict alone. study_stances adds
+// one short entry per kept study (up to 25, or 2 x ~12 on a compare), so the
+// ceiling is 8192. It is a ceiling, not a target: a short answer costs only
+// what it uses.
+const anthropicMaxTokens = 8192
 
 // openAIRequest / anthropicRequest are the minimal wire shapes. Temperature is
 // sent only to the providers in deterministicProviders — some others reject
@@ -569,7 +600,7 @@ func llmSynthesize(ctx context.Context, provider, key, model, endpoint string, c
 		if !anthropicSupportsTemperature(model) {
 			anthropicTemp = nil
 		}
-		areq := anthropicRequest{Model: model, MaxTokens: 4096, Temperature: anthropicTemp, Messages: []chatMessage{{Role: "user", Content: prompt}}}
+		areq := anthropicRequest{Model: model, MaxTokens: anthropicMaxTokens, Temperature: anthropicTemp, Messages: []chatMessage{{Role: "user", Content: prompt}}}
 		if anthropicDisableThinking(model) {
 			areq.Thinking = &anthropicThinking{Type: "disabled"}
 		}
@@ -673,6 +704,8 @@ func llmSynthesize(ctx context.Context, provider, key, model, endpoint string, c
 		// HTTP 200 means the provider billed this call; hand the counts to the caller.
 		return nil, &llmBadShapeError{msg: msg, Model: model, Usage: usage}
 	}
+	// The model must not judge a study whose abstract it never received.
+	syn.StudyStances = unclearWhenNoAbstract(syn.StudyStances, cliJSON)
 	syn.Model = model
 	syn.InputTokens = usage.InputTokens
 	syn.OutputTokens = usage.OutputTokens
@@ -816,14 +849,14 @@ func parseSynthesis(text string) (*llmSynthesis, error) {
 			continue
 		}
 		if len(t) > 300 {
-			t = t[:300]
+			t = truncateUTF8(t, 300)
 		}
 		if len(r) > 200 {
-			r = r[:200]
+			r = truncateUTF8(r, 200)
 		}
 		d := strings.TrimSpace(e.DOI)
 		if len(d) > 200 {
-			d = d[:200]
+			d = truncateUTF8(d, 200)
 		}
 		cleaned = append(cleaned, excludedStudy{Title: t, Reason: r, DOI: d})
 		if len(cleaned) >= 20 {
@@ -831,11 +864,147 @@ func parseSynthesis(text string) (*llmSynthesis, error) {
 		}
 	}
 	syn.ExcludedStudies = cleaned
+	syn.StudyStances = cleanStudyStances(syn.StudyStances)
 	// Report, do not repair. This runs on the cleaned list — an entry the
 	// keptAnyway filter already removed is no longer an exclusion, so it is no
 	// longer a contradiction either — and it changes nothing else.
 	syn.Contradictions = findContradictions(&syn)
 	return &syn, nil
+}
+
+// cleanStudyStances normalizes the model's per-study list the same way the
+// excluded list is normalized: trim, drop entries without a title, map any
+// stance outside the four allowed words to "unclear" (never guess a side),
+// keep claim only as "A"/"B", cut long fields, cap the count.
+func cleanStudyStances(in []studyStance) []studyStance {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]studyStance, 0, len(in))
+	for _, s := range in {
+		t := strings.TrimSpace(s.Title)
+		if t == "" {
+			continue
+		}
+		st := strings.ToLower(strings.TrimSpace(s.Stance))
+		switch st {
+		case "supports", "refutes", "mixed", "unclear":
+		default:
+			st = "unclear"
+		}
+		c := strings.ToUpper(strings.TrimSpace(s.Claim))
+		if c != "A" && c != "B" {
+			c = ""
+		}
+		r := strings.TrimSpace(s.Reason)
+		d := strings.TrimSpace(s.DOI)
+		if len(t) > 300 {
+			t = truncateUTF8(t, 300)
+		}
+		if len(r) > 200 {
+			r = truncateUTF8(r, 200)
+		}
+		if len(d) > 200 {
+			d = truncateUTF8(d, 200)
+		}
+		out = append(out, studyStance{Title: t, DOI: d, Claim: c, Stance: st, Reason: r})
+		if len(out) >= maxStudyStances {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// unclearWhenNoAbstract forces stance "unclear" on every study_stances entry
+// whose study reached the model with an empty or missing abstract. Measured
+// 2026-11-24 (gemini-3.5-flash-lite, IMT/COPD): Koppers 2006 has abstract ""
+// and the model still returned "supports" with the reason "Abstract
+// indicates…". The prompt already says to use "unclear" there; an instruction
+// the model ignores needs an answer that does not depend on the model. Only
+// the stance changes: the entry stays, and the reason says why.
+//
+// A study counts when any JSON object in the CLI output has a "title" and a
+// "stance" (the CLI's study shape) and no non-blank "abstract". Matching is by
+// DOI, else by normalized title. When the same study appears twice and one
+// copy carries an abstract, the abstract wins (it is not forced).
+func unclearWhenNoAbstract(in []studyStance, cliJSON []byte) []studyStance {
+	if len(in) == 0 || len(cliJSON) == 0 {
+		return in
+	}
+	var root any
+	if err := json.Unmarshal(cliJSON, &root); err != nil {
+		return in
+	}
+	emptyDOI, emptyTitle := map[string]bool{}, map[string]bool{}
+	fullDOI, fullTitle := map[string]bool{}, map[string]bool{}
+	var walk func(v any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case []any:
+			for _, e := range x {
+				walk(e)
+			}
+		case map[string]any:
+			title, okT := x["title"].(string)
+			_, okS := x["stance"]
+			if okT && okS && strings.TrimSpace(title) != "" {
+				abs, _ := x["abstract"].(string)
+				doi, _ := x["doi"].(string)
+				d, t := normStanceDOI(doi), normStanceTitle(title)
+				if strings.TrimSpace(abs) == "" {
+					if d != "" {
+						emptyDOI[d] = true
+					}
+					emptyTitle[t] = true
+				} else {
+					if d != "" {
+						fullDOI[d] = true
+					}
+					fullTitle[t] = true
+				}
+			}
+			for _, e := range x {
+				walk(e)
+			}
+		}
+	}
+	walk(root)
+	if len(emptyDOI) == 0 && len(emptyTitle) == 0 {
+		return in
+	}
+	out := make([]studyStance, len(in))
+	copy(out, in)
+	for i, s := range out {
+		d, t := normStanceDOI(s.DOI), normStanceTitle(s.Title)
+		var noAbs bool
+		if d != "" && (emptyDOI[d] || fullDOI[d]) {
+			noAbs = emptyDOI[d] && !fullDOI[d]
+		} else {
+			noAbs = emptyTitle[t] && !fullTitle[t]
+		}
+		if noAbs && s.Stance != "unclear" {
+			out[i].Stance = "unclear"
+			out[i].Reason = "no abstract available to judge"
+		}
+	}
+	return out
+}
+
+func normStanceDOI(d string) string {
+	d = strings.ToLower(strings.TrimSpace(d))
+	for _, p := range []string{"https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/"} {
+		d = strings.TrimPrefix(d, p)
+	}
+	return d
+}
+
+func normStanceTitle(t string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToLower(t), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}), " ")
 }
 
 // maxContradictions caps the reported list in line with the existing caps on
@@ -980,6 +1149,20 @@ func selfContradictingExclusion(reason string) bool {
 	return keptAnyway.MatchString(reason)
 }
 
+// truncateUTF8 cuts s to at most maxBytes bytes without splitting a multi-byte
+// UTF-8 character: a plain s[:n] can end inside one and leave invalid UTF-8,
+// which JSON encodes as U+FFFD.
+func truncateUTF8(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
+}
+
 // sanitizeLLMError makes an upstream diagnostic safe for clients and logs:
 // exact key redaction, control bytes stripped, hard length cap.
 func sanitizeLLMError(s, key string) string {
@@ -992,7 +1175,7 @@ func sanitizeLLMError(s, key string) string {
 	}, s)
 	s = strings.ReplaceAll(s, "\n", " ")
 	if len(s) > 240 {
-		s = s[:240] + "…"
+		s = truncateUTF8(s, 240) + "…"
 	}
 	return strings.TrimSpace(s)
 }

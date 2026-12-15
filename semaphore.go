@@ -68,7 +68,7 @@ func cliSlotsFromEnv() int {
 // FUTURE, AND DELIBERATELY NOT BUILT YET. Once requests carry an identity
 // (Supabase), admin and paid tiers should not queue behind free ones. The
 // intended shape is a RESERVED SLOT: of the four, one is reachable only by
-// admin and Max. That keeps the call site in runCLIRaw unchanged — acquire
+// admin and Max. That keeps the call site in runSharedCLI unchanged — acquire
 // simply learns a tier argument and picks between two channels.
 //
 // What should NOT be built is a strict priority queue. It starves: with paid

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <title>Corpova — Evidence Consensus Analysis</title>
   <meta charset="UTF-8">
@@ -60,7 +60,7 @@
       align-items: center;
       padding: 2rem 2rem 1.5rem;
       text-align: center;
-      background: linear-gradient(180deg, rgba(15,15,15,1) 0%, rgba(26,26,46,0.8) 100%);
+      background: linear-gradient(180deg, rgba(15,15,15,0.35) 0%, rgba(26,26,46,0.25) 100%);
     }
     .hero h1 {
       font-size: 3.5rem;
@@ -83,7 +83,8 @@
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 1rem;
       padding: 1.5rem;
-      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(15px);
+      backdrop-filter: blur(15px);
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
     }
     .claim-input-box textarea {
@@ -104,7 +105,7 @@
       box-shadow: inset 0 0 1rem rgba(0, 212, 255, 0.1);
     }
     .claim-input-box textarea::placeholder {
-      color: #666;
+      color: #848484;
     }
 
     /* BENTO GRID (5 action buttons) */
@@ -123,7 +124,8 @@
       padding: 2rem;
       cursor: pointer;
       transition: all 0.3s ease;
-      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(15px);
+      backdrop-filter: blur(15px);
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -175,6 +177,7 @@
       width: 100%;
       height: 100%;
       background: rgba(0, 0, 0, 0.7);
+      -webkit-backdrop-filter: blur(5px);
       backdrop-filter: blur(5px);
       justify-content: center;
       align-items: center;
@@ -197,7 +200,8 @@
       width: 640px;
       max-height: 85vh;
       overflow-y: auto;
-      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(15px);
+      backdrop-filter: blur(15px);
       box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
       animation: slideUp 0.3s ease;
     }
@@ -223,6 +227,12 @@
       cursor: pointer;
       transition: color 0.2s;
       line-height: 1;
+      /* 44x44 touch target; the glyph keeps its 2rem size. */
+      min-width: 44px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .close-btn:hover {
       color: #e0e0e0;
@@ -282,8 +292,8 @@
       border-radius: 0.75rem;
       padding: 1rem 1.25rem;
       margin-bottom: 0.75rem;
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(15px);
+      backdrop-filter: blur(15px);
     }
     .study-title {
       font-weight: 600;
@@ -309,6 +319,15 @@
     .study-chip.stance-supporting { color: #22c55e; border-color: rgba(34, 197, 94, 0.4); }
     .study-chip.stance-refuting { color: #ef4444; border-color: rgba(239, 68, 68, 0.4); }
     .study-chip.stance-neutral { color: #999; }
+    /* AI per-study stance (llm_synthesis.study_stances): same colours as the
+       heuristic chips, amber for mixed; the reason line uses the #848484 grey
+       that passes contrast on both card backgrounds. */
+    .study-chip.ai-stance-mixed { color: #f59e0b; border-color: rgba(245, 158, 11, 0.4); }
+    .ai-stance-reason {
+      font-size: 0.8rem;
+      color: #848484;
+      margin-top: 0.4rem;
+    }
     .study-link {
       display: inline-block;
       margin-top: 0.5rem;
@@ -319,7 +338,7 @@
     .study-link:hover { text-decoration: underline; }
     .study-empty {
       font-size: 0.85rem;
-      color: #777;
+      color: #848484;
       font-style: italic;
       margin-bottom: 0.5rem;
     }
@@ -396,8 +415,8 @@
       border-radius: 0.5rem;
       padding: 0.6rem 0.9rem;
       margin-bottom: 1rem;
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(15px);
+      backdrop-filter: blur(15px);
     }
 
     /* EXCLUDED STUDIES (AI relevance/quality filter) */
@@ -407,8 +426,8 @@
       border: 1px solid rgba(239, 68, 68, 0.25);
       border-radius: 0.6rem;
       padding: 0.8rem 1rem;
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(15px);
+      backdrop-filter: blur(15px);
     }
     .excluded-head {
       font-size: 0.85rem;
@@ -444,8 +463,8 @@
       border: 1px solid rgba(251, 191, 36, 0.3);
       border-radius: 0.6rem;
       padding: 0.8rem 1rem;
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(15px);
+      backdrop-filter: blur(15px);
     }
     .contradiction-head {
       font-size: 0.85rem;
@@ -476,8 +495,8 @@
       background: rgba(255, 255, 255, 0.03);
       border: 1px solid rgba(239, 68, 68, 0.25);
       border-radius: 0.6rem;
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(15px);
+      backdrop-filter: blur(15px);
     }
     .excluded-section summary {
       font-size: 0.9rem;
@@ -509,8 +528,8 @@
       background: rgba(255, 255, 255, 0.03);
       border: 1px solid rgba(0, 212, 255, 0.22);
       border-radius: 0.6rem;
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(15px);
+      backdrop-filter: blur(15px);
     }
     .all-studies-section summary {
       font-size: 0.9rem;
@@ -683,7 +702,7 @@
     footer {
       text-align: center;
       padding: 2rem;
-      color: #666;
+      color: #848484;
       border-top: 1px solid rgba(255, 255, 255, 0.05);
     }
     footer a {
@@ -711,6 +730,10 @@
     }
     .disclaimer a { color: #00d4ff; text-decoration: none; }
     .disclaimer a:hover { text-decoration: underline; }
+    /* 860px + 2 x 1rem: below this the panel would touch the viewport edge. */
+    @media (max-width: 900px) {
+      .disclaimer { margin: 0 1rem 2.5rem; }
+    }
     @media (max-width: 768px) {
       .disclaimer {
         margin: 0 1rem 2rem;
@@ -980,7 +1003,20 @@
       .hero { padding-top: 1.5rem; }
       .claim-input-box textarea { height: 80px; }
       .modal-content { max-width: 95%; padding: 1.5rem; }
-      .bento-grid { grid-template-columns: 1fr; }
+      .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding: 2rem 1rem; }
+      .bento-card { min-height: 120px; padding: 1.25rem; }
+      .bento-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+      .bento-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+      .bento-label { font-size: 1.05rem; }
+    }
+    /* Glass panels blur less on phones (glass-panel baseline: 15px / 12px). */
+    @media (max-width: 600px) {
+      .claim-input-box, .bento-card, .modal-content, .study-card,
+      .no-synthesis-note, .excluded-block, .contradiction-block,
+      .excluded-section, .all-studies-section {
+        -webkit-backdrop-filter: blur(12px);
+        backdrop-filter: blur(12px);
+      }
     }
     /* ---- Classes that replace inline style attributes -----------------------
        A Content-Security-Policy with style-src-attr 'none' blocks every inline
@@ -1019,6 +1055,19 @@
     .pyramid-table.pyramid-table { width: 100%; font-size: 0.9rem; }
     .pyramid-example.pyramid-example { font-size: 0.85rem; opacity: 0.85; }
     .pyramid-note.pyramid-note { margin-top: 0.5rem; font-size: 0.85rem; opacity: 0.75; }
+    /* Live "N / 500" counter under each claim textarea; amber from 450, red over 500. */
+    .claim-counter { margin-top: 0.25rem; font-size: 0.8rem; color: #848484; text-align: right; }
+    .claim-counter.is-warn { color: #fbbf24; }
+    .claim-counter.is-over { color: #ef4444; }
+    /* Keyboard focus ring for the role=button bento cards. */
+    .bento-card:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    /* Reduced motion: no entrance animations, hover lifts or smooth scroll.
+       The .loading spinner keeps spinning (it is a progress signal). */
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .modal, .modal-content, .results-content { animation: none; }
+      .bento-card:hover, .btn:hover, .btn:active { transform: none; }
+    }
   </style>
 </head>
 <body>
@@ -1060,29 +1109,29 @@
     <h1>🧬 Corpova</h1>
     <p>Claim-level evidence analysis across the scientific literature — transparent filtering, dual scoring, keyless via OpenAlex.</p>
     <div class="claim-input-box">
-      <textarea id="heroClaimInput" placeholder="e.g., 'Vitamin D reduces respiratory infections'"></textarea>
+      <textarea id="heroClaimInput" aria-label="Claim to analyze" placeholder="e.g., 'Vitamin D reduces respiratory infections'"></textarea>
     </div>
   </section>
 
   <!-- BENTO GRID -->
   <section class="bento-grid">
-    <div class="bento-card consensus" data-action="openModal" data-endpoint="consensus">
+    <div class="bento-card consensus" role="button" tabindex="0" data-action="openModal" data-endpoint="consensus">
       <div class="bento-icon">📊</div>
       <div class="bento-label">Consensus</div>
     </div>
-    <div class="bento-card evidence" data-action="openModal" data-endpoint="evidence">
+    <div class="bento-card evidence" role="button" tabindex="0" data-action="openModal" data-endpoint="evidence">
       <div class="bento-icon">🔬</div>
       <div class="bento-label">Evidence Pyramid</div>
     </div>
-    <div class="bento-card compare" data-action="openModal" data-endpoint="compare">
+    <div class="bento-card compare" role="button" tabindex="0" data-action="openModal" data-endpoint="compare">
       <div class="bento-icon">⚖️</div>
       <div class="bento-label">Compare Claims</div>
     </div>
-    <div class="bento-card gaps" data-action="openModal" data-endpoint="gaps">
+    <div class="bento-card gaps" role="button" tabindex="0" data-action="openModal" data-endpoint="gaps">
       <div class="bento-icon">🔍</div>
       <div class="bento-label">Research Gaps</div>
     </div>
-    <div class="bento-card controversies" data-action="openModal" data-endpoint="controversies">
+    <div class="bento-card controversies" role="button" tabindex="0" data-action="openModal" data-endpoint="controversies">
       <div class="bento-icon">⚡</div>
       <div class="bento-label">Controversies</div>
     </div>
@@ -1090,21 +1139,22 @@
 
   <!-- MODALS -->
   <!-- CONSENSUS MODAL -->
-  <div class="modal" id="consensusModal">
+  <div class="modal" id="consensusModal" role="dialog" aria-modal="true" aria-labelledby="consensusModalTitle">
     <div class="modal-content tone-cyan">
       <div class="modal-header">
-        <h2>📊 Consensus Analysis</h2>
-        <button class="close-btn" data-action="closeModal" data-endpoint="consensus">&times;</button>
+        <h2 id="consensusModalTitle">📊 Consensus Analysis</h2>
+        <button type="button" class="close-btn" aria-label="Close" data-action="closeModal" data-endpoint="consensus">&times;</button>
       </div>
       <div id="consensusForm" class="form-group">
-        <label>Claim</label>
-        <textarea id="consensusClaim" placeholder="Enter your claim..." class="u-h-80"></textarea>
-        <label class="u-mt-1">LLM Key (optional)</label>
+        <label for="consensusClaim">Claim</label>
+        <textarea id="consensusClaim" maxlength="500" placeholder="Enter your claim..." class="u-h-80"></textarea>
+        <div class="claim-counter" data-for="consensusClaim" aria-live="polite"></div>
+        <label class="u-mt-1" for="consensusKey">LLM Key (optional)</label>
         <input type="password" id="consensusKey" placeholder="sk-ant-... for AI-assisted mode">
         <label class="u-check-row"><input type="checkbox" id="consensusKeyRemember" class="u-w-auto"> Remember this key on this browser</label>
         <div class="model-hint">Stored in this browser's local storage. Anyone with access to this browser profile, or any script on this page, could read it. Use a key you can revoke.</div>
         <button type="button" class="auth-btn u-mt-05" id="consensusKeyClear">Clear key</button>
-        <label class="u-mt-1">Provider</label>
+        <label class="u-mt-1" for="consensusProvider">Provider</label>
         <select id="consensusProvider">
           <option value="">Heuristic (default)</option>
           <optgroup label="⭐ Recommended">
@@ -1124,11 +1174,11 @@
             <option value="xai">xAI Grok</option>
           </optgroup>
         </select>
-        <label class="u-mt-1">Model (optional)</label>
+        <label class="u-mt-1" for="consensusModel">Model (optional)</label>
         <input type="text" id="consensusModel" placeholder="provider default" autocomplete="off" list="consensusModelOptions">
         <datalist id="consensusModelOptions"></datalist>
         <div class="model-hint" id="consensusModelHint"></div>
-        <label class="u-mt-1">Limit (studies)</label>
+        <label class="u-mt-1" for="consensusLimit">Limit (studies)</label>
         <div class="limit-wrap">
           <input type="range" id="consensusLimit" class="limit-slider" min="10" max="100" step="5" value="25">
           <span class="limit-zone-mark" id="consensusLimitMark"></span>
@@ -1158,21 +1208,22 @@
   </div>
 
   <!-- EVIDENCE MODAL -->
-  <div class="modal" id="evidenceModal">
+  <div class="modal" id="evidenceModal" role="dialog" aria-modal="true" aria-labelledby="evidenceModalTitle">
     <div class="modal-content tone-purple">
       <div class="modal-header">
-        <h2>🔬 Evidence Pyramid</h2>
-        <button class="close-btn" data-action="closeModal" data-endpoint="evidence">&times;</button>
+        <h2 id="evidenceModalTitle">🔬 Evidence Pyramid</h2>
+        <button type="button" class="close-btn" aria-label="Close" data-action="closeModal" data-endpoint="evidence">&times;</button>
       </div>
       <div id="evidenceForm" class="form-group">
-        <label>Claim</label>
-        <textarea id="evidenceClaim" placeholder="Enter your claim..." class="u-h-80"></textarea>
-        <label class="u-mt-1">LLM Key (optional)</label>
+        <label for="evidenceClaim">Claim</label>
+        <textarea id="evidenceClaim" maxlength="500" placeholder="Enter your claim..." class="u-h-80"></textarea>
+        <div class="claim-counter" data-for="evidenceClaim" aria-live="polite"></div>
+        <label class="u-mt-1" for="evidenceKey">LLM Key (optional)</label>
         <input type="password" id="evidenceKey" placeholder="sk-ant-... for AI-assisted mode">
         <label class="u-check-row"><input type="checkbox" id="evidenceKeyRemember" class="u-w-auto"> Remember this key on this browser</label>
         <div class="model-hint">Stored in this browser's local storage. Anyone with access to this browser profile, or any script on this page, could read it. Use a key you can revoke.</div>
         <button type="button" class="auth-btn u-mt-05" id="evidenceKeyClear">Clear key</button>
-        <label class="u-mt-1">Provider</label>
+        <label class="u-mt-1" for="evidenceProvider">Provider</label>
         <select id="evidenceProvider">
           <option value="">Heuristic (default)</option>
           <optgroup label="⭐ Recommended">
@@ -1192,11 +1243,11 @@
             <option value="xai">xAI Grok</option>
           </optgroup>
         </select>
-        <label class="u-mt-1">Model (optional)</label>
+        <label class="u-mt-1" for="evidenceModel">Model (optional)</label>
         <input type="text" id="evidenceModel" placeholder="provider default" autocomplete="off" list="evidenceModelOptions">
         <datalist id="evidenceModelOptions"></datalist>
         <div class="model-hint" id="evidenceModelHint"></div>
-        <label class="u-mt-1">Limit (studies)</label>
+        <label class="u-mt-1" for="evidenceLimit">Limit (studies)</label>
         <div class="limit-wrap">
           <input type="range" id="evidenceLimit" class="limit-slider" min="10" max="100" step="5" value="25">
           <span class="limit-zone-mark" id="evidenceLimitMark"></span>
@@ -1226,23 +1277,25 @@
   </div>
 
   <!-- COMPARE MODAL -->
-  <div class="modal" id="compareModal">
+  <div class="modal" id="compareModal" role="dialog" aria-modal="true" aria-labelledby="compareModalTitle">
     <div class="modal-content tone-pink">
       <div class="modal-header">
-        <h2>⚖️ Compare Claims</h2>
-        <button class="close-btn" data-action="closeModal" data-endpoint="compare">&times;</button>
+        <h2 id="compareModalTitle">⚖️ Compare Claims</h2>
+        <button type="button" class="close-btn" aria-label="Close" data-action="closeModal" data-endpoint="compare">&times;</button>
       </div>
       <div id="compareForm" class="form-group">
-        <label>Claim 1</label>
-        <textarea id="compareClaim1" placeholder="Enter first claim..." class="u-h-70"></textarea>
-        <label class="u-mt-1">Claim 2</label>
-        <textarea id="compareClaim2" placeholder="Enter second claim..." class="u-h-70"></textarea>
-        <label class="u-mt-1">LLM Key (optional)</label>
+        <label for="compareClaim1">Claim 1</label>
+        <textarea id="compareClaim1" maxlength="500" placeholder="Enter first claim..." class="u-h-70"></textarea>
+        <div class="claim-counter" data-for="compareClaim1" aria-live="polite"></div>
+        <label class="u-mt-1" for="compareClaim2">Claim 2</label>
+        <textarea id="compareClaim2" maxlength="500" placeholder="Enter second claim..." class="u-h-70"></textarea>
+        <div class="claim-counter" data-for="compareClaim2" aria-live="polite"></div>
+        <label class="u-mt-1" for="compareKey">LLM Key (optional)</label>
         <input type="password" id="compareKey" placeholder="sk-ant-... for AI-assisted mode">
         <label class="u-check-row"><input type="checkbox" id="compareKeyRemember" class="u-w-auto"> Remember this key on this browser</label>
         <div class="model-hint">Stored in this browser's local storage. Anyone with access to this browser profile, or any script on this page, could read it. Use a key you can revoke.</div>
         <button type="button" class="auth-btn u-mt-05" id="compareKeyClear">Clear key</button>
-        <label class="u-mt-1">Provider</label>
+        <label class="u-mt-1" for="compareProvider">Provider</label>
         <select id="compareProvider">
           <option value="">Heuristic (default)</option>
           <optgroup label="⭐ Recommended">
@@ -1262,11 +1315,11 @@
             <option value="xai">xAI Grok</option>
           </optgroup>
         </select>
-        <label class="u-mt-1">Model (optional)</label>
+        <label class="u-mt-1" for="compareModel">Model (optional)</label>
         <input type="text" id="compareModel" placeholder="provider default" autocomplete="off" list="compareModelOptions">
         <datalist id="compareModelOptions"></datalist>
         <div class="model-hint" id="compareModelHint"></div>
-        <label class="u-mt-1">Limit (studies)</label>
+        <label class="u-mt-1" for="compareLimit">Limit (studies)</label>
         <div class="limit-wrap">
           <input type="range" id="compareLimit" class="limit-slider" min="10" max="100" step="5" value="25">
           <span class="limit-zone-mark" id="compareLimitMark"></span>
@@ -1296,21 +1349,22 @@
   </div>
 
   <!-- GAPS MODAL -->
-  <div class="modal" id="gapsModal">
+  <div class="modal" id="gapsModal" role="dialog" aria-modal="true" aria-labelledby="gapsModalTitle">
     <div class="modal-content tone-amber">
       <div class="modal-header">
-        <h2>🔍 Research Gaps</h2>
-        <button class="close-btn" data-action="closeModal" data-endpoint="gaps">&times;</button>
+        <h2 id="gapsModalTitle">🔍 Research Gaps</h2>
+        <button type="button" class="close-btn" aria-label="Close" data-action="closeModal" data-endpoint="gaps">&times;</button>
       </div>
       <div id="gapsForm" class="form-group">
-        <label>Claim</label>
-        <textarea id="gapsClaim" placeholder="Enter your claim..." class="u-h-80"></textarea>
-        <label class="u-mt-1">LLM Key (optional)</label>
+        <label for="gapsClaim">Claim</label>
+        <textarea id="gapsClaim" maxlength="500" placeholder="Enter your claim..." class="u-h-80"></textarea>
+        <div class="claim-counter" data-for="gapsClaim" aria-live="polite"></div>
+        <label class="u-mt-1" for="gapsKey">LLM Key (optional)</label>
         <input type="password" id="gapsKey" placeholder="sk-ant-... for AI-assisted mode">
         <label class="u-check-row"><input type="checkbox" id="gapsKeyRemember" class="u-w-auto"> Remember this key on this browser</label>
         <div class="model-hint">Stored in this browser's local storage. Anyone with access to this browser profile, or any script on this page, could read it. Use a key you can revoke.</div>
         <button type="button" class="auth-btn u-mt-05" id="gapsKeyClear">Clear key</button>
-        <label class="u-mt-1">Provider</label>
+        <label class="u-mt-1" for="gapsProvider">Provider</label>
         <select id="gapsProvider">
           <option value="">Heuristic (default)</option>
           <optgroup label="⭐ Recommended">
@@ -1330,11 +1384,11 @@
             <option value="xai">xAI Grok</option>
           </optgroup>
         </select>
-        <label class="u-mt-1">Model (optional)</label>
+        <label class="u-mt-1" for="gapsModel">Model (optional)</label>
         <input type="text" id="gapsModel" placeholder="provider default" autocomplete="off" list="gapsModelOptions">
         <datalist id="gapsModelOptions"></datalist>
         <div class="model-hint" id="gapsModelHint"></div>
-        <label class="u-mt-1">Limit (studies)</label>
+        <label class="u-mt-1" for="gapsLimit">Limit (studies)</label>
         <div class="limit-wrap">
           <input type="range" id="gapsLimit" class="limit-slider" min="10" max="100" step="5" value="25">
           <span class="limit-zone-mark" id="gapsLimitMark"></span>
@@ -1364,21 +1418,22 @@
   </div>
 
   <!-- CONTROVERSIES MODAL -->
-  <div class="modal" id="controversiesModal">
+  <div class="modal" id="controversiesModal" role="dialog" aria-modal="true" aria-labelledby="controversiesModalTitle">
     <div class="modal-content tone-red">
       <div class="modal-header">
-        <h2>⚡ Controversies</h2>
-        <button class="close-btn" data-action="closeModal" data-endpoint="controversies">&times;</button>
+        <h2 id="controversiesModalTitle">⚡ Controversies</h2>
+        <button type="button" class="close-btn" aria-label="Close" data-action="closeModal" data-endpoint="controversies">&times;</button>
       </div>
       <div id="controversiesForm" class="form-group">
-        <label>Claim</label>
-        <textarea id="controversiesClaim" placeholder="Enter your claim..." class="u-h-80"></textarea>
-        <label class="u-mt-1">LLM Key (optional)</label>
+        <label for="controversiesClaim">Claim</label>
+        <textarea id="controversiesClaim" maxlength="500" placeholder="Enter your claim..." class="u-h-80"></textarea>
+        <div class="claim-counter" data-for="controversiesClaim" aria-live="polite"></div>
+        <label class="u-mt-1" for="controversiesKey">LLM Key (optional)</label>
         <input type="password" id="controversiesKey" placeholder="sk-ant-... for AI-assisted mode">
         <label class="u-check-row"><input type="checkbox" id="controversiesKeyRemember" class="u-w-auto"> Remember this key on this browser</label>
         <div class="model-hint">Stored in this browser's local storage. Anyone with access to this browser profile, or any script on this page, could read it. Use a key you can revoke.</div>
         <button type="button" class="auth-btn u-mt-05" id="controversiesKeyClear">Clear key</button>
-        <label class="u-mt-1">Provider</label>
+        <label class="u-mt-1" for="controversiesProvider">Provider</label>
         <select id="controversiesProvider">
           <option value="">Heuristic (default)</option>
           <optgroup label="⭐ Recommended">
@@ -1398,11 +1453,11 @@
             <option value="xai">xAI Grok</option>
           </optgroup>
         </select>
-        <label class="u-mt-1">Model (optional)</label>
+        <label class="u-mt-1" for="controversiesModel">Model (optional)</label>
         <input type="text" id="controversiesModel" placeholder="provider default" autocomplete="off" list="controversiesModelOptions">
         <datalist id="controversiesModelOptions"></datalist>
         <div class="model-hint" id="controversiesModelHint"></div>
-        <label class="u-mt-1">Limit (studies)</label>
+        <label class="u-mt-1" for="controversiesLimit">Limit (studies)</label>
         <div class="limit-wrap">
           <input type="range" id="controversiesLimit" class="limit-slider" min="10" max="100" step="5" value="25">
           <span class="limit-zone-mark" id="controversiesLimitMark"></span>
@@ -1434,7 +1489,7 @@
   <!-- FOOTER -->
   <footer>
     <p>Corpova — Evidence Consensus Analysis · LLM-assisted synthesis over open scholarly metadata</p>
-    <p><a href="https://github.com/laci141/pubvera-corpova">GitHub</a> | Powered by <a href="https://github.com/mvanhorn/printing-press-library">Printing Press Library</a></p>
+    <p>Powered by <a href="https://github.com/mvanhorn/printing-press-library">Printing Press Library</a></p>
     <span id="app-version"></span>
   </footer>
 
@@ -1466,9 +1521,9 @@
     // and shown as a hint. Users can override with any model id (openrouter
     // effectively requires one, since it routes to any hosted model).
     const providerDefaults = {
-      anthropic: 'claude-haiku-5-5',
-      openai: 'gpt-6-luna',
-      gemini: 'gemini-3.5-flash',
+      anthropic: 'claude-sonnet-5-5',
+      openai: 'gpt-6.2-sol',
+      gemini: 'gemini-4-hydrogen',
       groq: 'llama-3.3-70b-versatile',
       mistral: 'mistral-small-latest',
       deepseek: 'deepseek-flash',
@@ -1490,36 +1545,39 @@
     // A provider absent from this map falls back to its single default above.
     const providerModelChoices = {
       anthropic: [
-        { id: 'claude-haiku-5-5', note: 'faster, cheaper' },
-        { id: 'claude-sonnet-5-5', note: 'more thorough, higher cost' },
-        { id: 'claude-opus-5-5', note: 'most capable, highest cost' }
+        { id: 'claude-sonnet-5-5', note: '7 of 8 study stances right (measured 2026-11-24)' },
+        { id: 'claude-haiku-5-5', note: 'cheaper; 6 of 8, merged two titles (measured 2026-11-24)' },
+        { id: 'claude-opus-5-5', note: '8 of 8, highest cost (measured 2026-11-24)' }
       ],
       openai: [
-        { id: 'gpt-6-luna', note: 'cheapest, high volume' },
-        { id: 'gpt-6.1-sol', note: 'balanced' },
-        { id: 'gpt-6-astra', note: 'most capable, highest cost' }
+        { id: 'gpt-6.2-sol', note: '8 of 8 study stances right (measured 2026-11-24)' },
+        { id: 'gpt-6-luna', note: 'cheapest; 8 of 8 (measured 2026-11-24)' },
+        { id: 'gpt-6.2-astra', note: '8 of 8, highest cost (measured 2026-11-24)' },
+        { id: 'gpt-6.1-terra', note: 'not measured' }
       ],
       deepseek: [
-        { id: 'deepseek-flash', note: 'fast + cheap (V4.1 Flash)' },
-        { id: 'deepseek-v4-pro', note: 'more thorough (V4 Pro)' }
+        { id: 'deepseek-flash', note: '6 of 8 study stances right (measured 2026-11-24)' },
+        { id: 'deepseek-v4-pro', note: '5 of 8; synthesis misread a meta-analysis (measured 2026-11-24)' }
       ],
-      // GEMINI ORDER AND NOTES — measured 2026-09-02, not marketing copy.
-      // The same claim run through all three flash models with a live key:
-      // 3.7-flash answered HTTP 503 once and then failed twice with
-      // `context deadline exceeded`; 3.6-flash returned nothing; 3.5-flash
-      // produced a full synthesis at confidence 0.90. The notes used to say
-      // 3.7 was "newest, most capable" and 3.5 was "legacy" — which steered
-      // users toward the model that does not answer and away from the one
-      // that does. A note that contradicts the measurement is worse than no
-      // note. RE-MEASURE before reordering: this is one provider's capacity
-      // on one day, and restored throughput would make these lines stale
-      // rather than wrong.
+      // MODEL ORDER AND NOTES (all providers) — measured 2026-11-24 on one claim
+      // (IMT/COPD, 8 key studies judged against their abstracts); the first id
+      // is the server default. GEMINI ORDER AND NOTES — measured, not marketing copy. Re-measured
+      // 2026-11-23 with minimal JSON requests on the OpenAI-compat endpoint:
+      // 3.5-flash-lite answered 6 of 8, 3.8-flash 2 of 8, 3.6-flash 1 of 3,
+      // 3.5-flash 0 of 3, gemini-4-hydrogen 0 of 15; every miss was HTTP 503
+      // "high demand". Re-measured 2026-11-24 (10 minimal requests,
+      // reasoning_effort "low"): gemini-4-hydrogen answered 10 of 10, no 503,
+      // so it is offered second; it is a suggestion only, the default stays
+      // flash-lite. 3.5-flash and 3.7-flash are deprecated and rerouted by
+      // Google, so they are no longer offered. A note that contradicts the
+      // measurement is worse than no note. RE-MEASURE before reordering: this
+      // is one provider's capacity on one day, and restored throughput would
+      // make these lines stale rather than wrong.
       gemini: [
-        { id: 'gemini-3.5-flash', note: 'answers reliably (measured 2026-09-04)' },
-        { id: 'gemini-3.5-flash-lite', note: 'cheapest' },
-        { id: 'gemini-3.6-flash', note: 'HTTP 503 overloaded when tested 2026-09-04' },
-        { id: 'gemini-3.7-flash', note: 'newest, but unreliable: invalid JSON 2026-09-04, timed out 2026-08-31' },
-        { id: 'gemini-3.8-flash', note: 'HTTP 503 overloaded when tested 2026-09-04' }
+        { id: 'gemini-4-hydrogen', note: 'answered 10 of 10; study stances right (measured 2026-11-24; 0 of 15 on 11-23)' },
+        { id: 'gemini-3.5-flash-lite', note: 'answered 6 of 8 (11-23); 2 stance errors (measured 2026-11-24)' },
+        { id: 'gemini-3.8-flash', note: 'often overloaded: 2 of 8 (measured 2026-11-23)' },
+        { id: 'gemini-3.6-flash', note: 'often overloaded: 1 of 3 (measured 2026-11-23)' }
       ]
     };
 
@@ -1683,16 +1741,45 @@
       });
     });
 
+    // Live character counter under each claim textarea. The server rejects
+    // claims over CLAIM_MAX characters (main.go maxClaimRunes); [...value]
+    // counts characters like the server does, not UTF-16 units.
+    const CLAIM_MAX = 500;
+    const CLAIM_WARN = 450;
+    function updateClaimCounters() {
+      document.querySelectorAll('.claim-counter').forEach(counter => {
+        const ta = document.getElementById(counter.dataset.for);
+        if (!ta) return;
+        const n = [...ta.value].length;
+        counter.textContent = `${n} / ${CLAIM_MAX}`;
+        counter.classList.toggle('is-warn', n >= CLAIM_WARN);
+        counter.classList.toggle('is-over', n > CLAIM_MAX);
+      });
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.claim-counter').forEach(counter => {
+        const ta = document.getElementById(counter.dataset.for);
+        if (ta) ta.addEventListener('input', updateClaimCounters);
+      });
+      updateClaimCounters();
+    });
+
     // Copy the hero claim into a freshly-opened modal's claim field for convenience.
-    function openModal(endpoint) {
+    // modalOpener remembers what opened each modal so close can hand focus back.
+    const modalOpener = {};
+    function openModal(endpoint, opener) {
       const modal = document.getElementById(`${endpoint}Modal`);
       if (!modal) return;
+      modalOpener[endpoint] = opener || document.activeElement;
       const hero = document.getElementById('heroClaimInput');
       if (hero && hero.value.trim()) {
         const target = document.getElementById(`${endpoint}Claim`) || document.getElementById(`${endpoint}Claim1`);
         if (target && !target.value.trim()) target.value = hero.value.trim();
+        updateClaimCounters();
       }
       modal.classList.add('active');
+      const closeBtn = modal.querySelector('.close-btn');
+      if (closeBtn) closeBtn.focus();
       // A hidden modal has clientWidth 0, so tick positions measured before it
       // opened are wrong. Recompute now that the panel has real width.
       if (typeof paintLimit === 'function') {
@@ -1702,7 +1789,11 @@
 
     function closeModal(endpoint) {
       const modal = document.getElementById(`${endpoint}Modal`);
-      if (modal) modal.classList.remove('active');
+      if (!modal || !modal.classList.contains('active')) return;
+      modal.classList.remove('active');
+      const opener = modalOpener[endpoint];
+      modalOpener[endpoint] = null;
+      if (opener && opener.isConnected && opener.focus) opener.focus();
     }
 
     // escape untrusted text (study titles, LLM/CLI strings) before injecting as HTML
@@ -2202,7 +2293,19 @@
         if (year)    lines.push('  year    = {' + year + '},');
         if (doi)     lines.push('  doi     = {' + doi + '},');
         if (doi)     lines.push('  url     = {https://doi.org/' + doi + '},');
+        // A reader cites from the .bib, not from the page, so the retraction
+        // flag the cards show has to travel with the entry. The wording mirrors
+        // the cards: "declared" is the publisher's own marker in the title,
+        // "flagged" is the source index only and demonstrably over-marks, so it
+        // says so. Rows without the field (older data, other exports) get nothing.
+        const retr = String(r.retraction || '');
+        const retrNote = retr === 'retracted-declared'
+          ? 'RETRACTED: this paper has been retracted, excluded from the Corpova score'
+          : retr === 'retracted-flagged'
+            ? 'Flagged as retracted in the source index, not confirmed from the title, excluded from the Corpova score. May be a correction rather than a retraction, verify before citing'
+            : '';
         lines.push('  note    = {Exported from Corpova; metadata via OpenAlex (CC0)'
+          + (retrNote ? '. ' + retrNote : '')
           + (reason ? '. Exclusion reason: ' + reason : '') + '}');
         lines.push('}');
         out.push(lines.join('\n'));
@@ -2267,7 +2370,11 @@
       const papers = v.rows.filter(r => r && (r.title || r.display_name));
       // One key namespace per exported file.
       const used = new Set();
-      const text = '% ' + exportHeader(key, v.rows, v.scope) + '\n\n' +
+      // One comment line: the claim is typed into a textarea and can hold line
+      // breaks, and a second line would not start with "%", so BibTeX would read
+      // it as file content (even as an entry) instead of as part of the comment.
+      const header = exportHeader(key, v.rows, v.scope).replace(/\s+/g, ' ');
+      const text = '% ' + header + '\n\n' +
         (papers.length ? toBibTeX(papers, used) : analysisBibTeX(key, v.rows, used));
       triggerDownload(new Blob([text], { type: 'application/x-bibtex;charset=utf-8' }), filename);
     }
@@ -2333,7 +2440,7 @@
         '<span class="dl-group">' +
         // Line 1: quick filter (when present) + abstracts toggle (study lists)
         '<span class="dl-line">' +
-        (withFilter ? '<input class="qfilter" type="text" placeholder="🔍 Filter results…">' : '') +
+        (withFilter ? '<input class="qfilter" type="text" aria-label="Filter results" placeholder="🔍 Filter results…">' : '') +
         absToggle +
         '</span>' +
         // Line 2: the Export menu button and its panel
@@ -2379,6 +2486,8 @@
     // Flatten one CLI study object into an export row. group records which
     // column the study was rendered in; claim is set on compare exports only.
     function studyRow(w, group, claim) {
+      const ai = group === 'excluded' ? null
+        : findAIStance(w, claim !== undefined ? splitClaimLabel(claim).side : '');
       const row = {
         title: cleanTitle(w.title),
         // authors arrives from the CLI as a string array. Joined with "; "
@@ -2398,6 +2507,11 @@
         // float noise such as 0.8999999999999999; non-numbers pass through.
         stance_confidence: Number.isFinite(w.stance_confidence) ? Number(w.stance_confidence.toFixed(2))
           : (w.stance_confidence != null ? w.stance_confidence : ''),
+        // The AI's own per-study stance and its short reason, next to the
+        // heuristic one. Empty strings (never undefined) when the AI did not
+        // run or did not judge this study; excluded rows never carry one.
+        ai_stance: ai ? ai.stance : '',
+        ai_stance_reason: ai ? ai.reason : '',
         // Empty string, not undefined: a missing column in one row would shift
         // the CSV header alignment for every other row.
         retraction: w.retraction || '',
@@ -2539,6 +2653,7 @@
         if (data === null) throw new Error('The server returned a response that could not be read.');
         const result = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
         aiExcluded = buildExcludedIndex(data.llm_synthesis);
+        aiStances = buildStanceIndex(data.llm_synthesis);
         lastQueries[endpoint] = endpoint === 'compare' ? `${body.claim1} vs ${body.claim2}` : body.claim;
         // gaps/evidence never get an LLM synthesis (the server skips it — their
         // CLI output is summary-only), so show a short note in its place.
@@ -2758,6 +2873,35 @@
     // so study cards can be visually flagged when the LLM filtered them out.
     let aiExcluded = [];
 
+    // AI per-study stance index: rebuilt per query from
+    // llm_synthesis.study_stances (one entry per study the AI kept).
+    let aiStances = [];
+
+    function buildStanceIndex(synthesis) {
+      const list = synthesis && Array.isArray(synthesis.study_stances) ? synthesis.study_stances : [];
+      return list.filter(s => s && s.title).map(s => ({
+        key: normTitle(s.title),
+        doi: normDoi(s.doi).toLowerCase(),
+        claim: s.claim === 'A' || s.claim === 'B' ? s.claim : '',
+        stance: String(s.stance || ''),
+        reason: String(s.reason || '')
+      }));
+    }
+
+    // findAIStance: DOI match first, else the same conservative title match
+    // the Excluded section uses. side ('A'/'B') narrows a compare to one
+    // claim. When the matches disagree (one study judged differently under
+    // the two claims, side unknown) it returns null: no chip beats a guess.
+    function findAIStance(w, side) {
+      if (!w || !aiStances.length) return null;
+      const doi = normDoi(w.doi).toLowerCase();
+      const key = normTitle(w.title);
+      let hits = aiStances.filter(s => (doi && s.doi === doi) || (key && titleMatches(key, s.key)));
+      if (side) hits = hits.filter(s => !s.claim || s.claim === side);
+      if (!hits.length) return null;
+      return hits.every(h => h.stance === hits[0].stance) ? hits[0] : null;
+    }
+
     function buildExcludedIndex(synthesis) {
       const list = synthesis && Array.isArray(synthesis.excluded_studies) ? synthesis.excluded_studies : [];
       return list.map(e => ({ key: normTitle(e.title), title: e.title || '', reason: e.reason || '' }));
@@ -2797,7 +2941,7 @@
     // Excluded section (🚫 chip + the LLM's reason, red border accent — no
     // strikethrough: the section itself already labels the cards as excluded).
     // Main-column cards are always kept studies, so ex is null there.
-    function renderStudyCard(w, ex) {
+    function renderStudyCard(w, ex, ai) {
       const stance = String(w.stance || '');
       const stanceClass = stance === 'supporting' ? 'stance-supporting'
         : stance === 'refuting' ? 'stance-refuting' : 'stance-neutral';
@@ -2818,6 +2962,24 @@
       if (w.design) chips += `<span class="study-chip">${esc(w.design)}</span>`;
       if (stance) chips += `<span class="study-chip ${stanceClass}">${esc(stance)}</span>`;
       if (w.stance_confidence != null) chips += `<span class="study-chip">confidence ${fx(w.stance_confidence)}</span>`;
+      // ai: the AI's own stance for this study (findAIStance), passed in by
+      // the caller so this function stays pure. Never on an excluded card.
+      const aiStance = !ex && ai ? String(ai.stance || '') : '';
+      if (aiStance) {
+        const aiClass = aiStance === 'supports' ? 'stance-supporting'
+          : aiStance === 'refutes' ? 'stance-refuting'
+          : aiStance === 'mixed' ? 'ai-stance-mixed' : 'stance-neutral';
+        chips += `<span class="study-chip ai-stance-chip ${aiClass}" title="The AI's stance, judged from this study's abstract; the chip before it is the tool's keyword heuristic.">🤖 AI: ${esc(aiStance)}</span>`;
+      }
+      // The CLI caps abstracts at 1500 characters and sets abstract_truncated
+      // when it cut one. The page never shows abstracts, only the exports do,
+      // so this chip is the one place a reader learns the exported text is
+      // shortened. Strict === true: older CLI builds omit the field and must
+      // not claim anything either way.
+      if (w.abstract_truncated === true) chips += `<span class="study-chip" title="The abstract was cut at 1500 characters; the export holds the shortened text.">abstract shortened</span>`;
+      const aiReason = aiStance && ai.reason
+        ? `<div class="ai-stance-reason">🤖 ${esc(ai.reason)}</div>`
+        : '';
       const reason = ex && ex.reason
         ? `<div class="ai-excluded-reason">🚫 ${esc(ex.reason)}</div>`
         : '';
@@ -2834,6 +2996,7 @@
           <div class="study-title">${esc(w.title)}</div>
           <div class="study-meta">${chips}</div>
           ${retrNote}
+          ${aiReason}
           ${reason}
           ${link}
         </div>`;
@@ -2843,7 +3006,7 @@
     // endpoint response carries per-study arrays. AI-excluded studies are NOT
     // rendered here (PRISMA-style clean columns) — they are pushed into
     // excludedSink as { work, ex } for the collapsible Excluded section below.
-    function renderStudyGroups(supporting, refuting, excludedSink) {
+    function renderStudyGroups(supporting, refuting, excludedSink, side) {
       const group = (label, arr) => {
         const kept = [];
         let excludedCount = 0;
@@ -2860,7 +3023,7 @@
         }
         let s = `<div class="study-group-title">${label}</div>`;
         if (kept.length) {
-          s += kept.map(w => renderStudyCard(w, null)).join('');
+          s += kept.map(w => renderStudyCard(w, null, findAIStance(w, side || ''))).join('');
         } else {
           const hint = excludedCount ? ` (${excludedCount} excluded — see below)` : '';
           s += `<div class="study-empty">No studies in this group${hint}</div>`;
@@ -2927,9 +3090,9 @@
       const cards = tags
         ? [...new Set(tags.filter(Boolean))].map(label =>
             `<div class="all-studies-claim-subhead">${esc(label)}</div>` +
-            works.filter((w, i) => tags[i] === label).map(w => renderStudyCard(w, null)).join('')
+            works.filter((w, i) => tags[i] === label).map(w => renderStudyCard(w, null, findAIStance(w, splitClaimLabel(label).side))).join('')
           ).join('')
-        : works.map(w => renderStudyCard(w, null)).join('');
+        : works.map(w => renderStudyCard(w, null, findAIStance(w, ''))).join('');
       const body = metaRow(plural(works.length, 'analyzed study', 'analyzed studies') +
           ' · the full list the score was computed from', key, filename) +
         cards;
@@ -3151,7 +3314,7 @@
         const scope = data && data.llm_scope;
         const scoped = filterRan(stanceSource) && scope && scope.mode === 'compare';
         const card = (x, sink, fallbackLabel, scopeNote) => {
-          const groups = renderStudyGroups(x.top_supporting, x.top_refuting, sink);
+          const groups = renderStudyGroups(x.top_supporting, x.top_refuting, sink, fallbackLabel === 'Claim B' ? 'B' : 'A');
           const rows = keptRows(x.top_supporting, x.top_refuting, sink, `${fallbackLabel}: ${x.claim || ''}`);
           studyRowsAll.push(...rows);
           return `
@@ -3440,7 +3603,7 @@
     // handler attributes, so arguments travel in data-* attributes instead.
     // Unknown action names do nothing.
     const clickActions = {
-      openModal: el => openModal(el.dataset.endpoint),
+      openModal: el => openModal(el.dataset.endpoint, el),
       closeModal: el => closeModal(el.dataset.endpoint),
       runAnalysis: el => runAnalysis(el.dataset.endpoint),
       resetModal: el => resetModal(el.dataset.endpoint),
@@ -3518,6 +3681,35 @@
       else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
       else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
       else if (e.key === 'Tab') closeExportMenus(opener); // focus lands on the trigger, then Tab moves on
+    });
+
+    // ── Modal keyboard: cards open on Enter/Space, Tab is trapped in the open
+    // modal, Escape closes it. Registered after the Export menu listener, so
+    // an Escape that closed a menu arrives here defaultPrevented and is ignored.
+    document.addEventListener('keydown', e => {
+      const t = e.target;
+      if (t && t.matches && t.matches('.bento-card') && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        openModal(t.dataset.endpoint, t);
+        return;
+      }
+      const open = document.querySelectorAll('.modal.active');
+      const modal = open[open.length - 1];
+      if (!modal) return;
+      if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        closeModal(modal.id.replace('Modal', ''));
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const f = Array.from(modal.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+        .filter(el => !el.disabled && el.getClientRects().length > 0);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      const inside = modal.contains(document.activeElement);
+      if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus(); }
     });
 
     // Load settings on page load

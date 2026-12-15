@@ -46,6 +46,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // cliBinary is the compiled scientific-consensus CLI this server shells out to.
@@ -218,7 +219,9 @@ const (
 	srvIdleTimeout = 120 * time.Second
 )
 
-func main() {
+// newMux is the one route table. It lives outside main() so a test can send a
+// request through exactly the routes the server serves.
+func newMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handleRoot)
 	mux.HandleFunc("/api/consensus", handleConsensus)
@@ -226,6 +229,12 @@ func main() {
 	mux.HandleFunc("/api/compare", handleCompare)
 	mux.HandleFunc("/api/gaps", handleGaps)
 	mux.HandleFunc("/api/controversies", handleControversies)
+	mux.Handle("/mcp", newMCPHandler())
+	return mux
+}
+
+func main() {
+	mux := newMux()
 
 	// Address resolution, in priority order:
 	//   1. $ADDR  — explicit override (host:port), used locally.
@@ -511,6 +520,33 @@ func clampLimit(limit, def int) int {
 	return limit
 }
 
+// claimArgs builds the CLI argv: subcommand, flags, then "--" and the claims.
+// The "--" ends flag parsing, so a claim that starts with "-" (for example
+// "-80C storage keeps samples stable" or "--help") is read as text, not as a
+// flag. Without it the CLI answered such a claim with its usage text or an
+// "unknown flag" error, which the server returned as a 502.
+func claimArgs(subcommand string, limit int, claims ...string) []string {
+	args := []string{subcommand, "--json", "--limit", fmt.Sprintf("%d", limit), "--"}
+	return append(args, claims...)
+}
+
+// withPacingArgs returns args with cliPacingArgs placed before the "--"
+// separator (flags after it would be read as claims). Without a separator they
+// are appended. args is not modified.
+func withPacingArgs(args []string) []string {
+	cut := len(args)
+	for i, a := range args {
+		if a == "--" {
+			cut = i
+			break
+		}
+	}
+	out := make([]string, 0, len(args)+len(cliPacingArgs))
+	out = append(out, args[:cut]...)
+	out = append(out, cliPacingArgs...)
+	return append(out, args[cut:]...)
+}
+
 // cliPacingArgs is appended to every CLI invocation. OpenAlex 429s shared
 // anonymous traffic aggressively; --rate-limit 0.15 (~9 req/min) keeps the CLI
 // under that limit instead of tripping its adaptive backoff (which waits 60s
@@ -552,30 +588,10 @@ func runCLIJSON(w http.ResponseWriter, r *http.Request, b byok, endpoint string,
 	// payload (OpenAlex search + heuristic scoring) is identical for every caller
 	// and safe to share. The LLM synthesis below is per-caller and is never
 	// cached — it still runs on every request, hit or miss.
-	var raw []byte
-	if cacheKey != "" {
-		if cached, ok := cacheStore.Get(ctx, cacheKey); ok {
-			// A stored payload that is not valid JSON (truncated write, foreign
-			// key collision) is treated as a miss rather than served: a cache can
-			// only ever make the response faster, never different.
-			if json.Valid(cached) {
-				raw = cached
-			} else {
-				log.Printf("cache: entry %s is not valid JSON, recomputing", cacheKey)
-			}
-		}
-	}
-
-	if raw == nil {
-		var ok bool
-		// The cache write moved INTO the shared run (see runCLIRaw): it belongs
-		// to the run that produced the bytes, not to whichever caller happens to
-		// still be waiting when it finishes. That is what keeps N concurrent
-		// callers at one CLI run AND one cache write instead of N of each.
-		raw, ok = runCLIRaw(ctx, w, b, cacheKey, args)
-		if !ok {
-			return // runCLIRaw already wrote the error response
-		}
+	raw, err := runSharedCLI(ctx, cacheKey, args)
+	if err != nil {
+		writeCLIError(w, b, err)
+		return
 	}
 
 	resp := consensusResponse{
@@ -736,23 +752,42 @@ func recordUsage(r *http.Request, kind, model string, inputTokens, outputTokens 
 	}
 }
 
-// runCLIRaw returns the CLI payload for one request — the cache's miss path,
-// factored out of runCLIJSON so that a cache HIT skips spawning a child process
-// entirely. On failure it writes the HTTP error itself and returns false, so the
-// caller only has to return.
+// runSharedCLI returns the keyless CLI payload for one cache key: from the cache
+// when it holds valid JSON, else from a run shared with every concurrent caller
+// of the same key. The web handlers (runCLIJSON) and the /mcp tools (mcp.go)
+// both call it, so they share the Redis cache, the single-flight group and the
+// four CLI slots. A failure is returned, never written: each caller turns it
+// into its own response (writeCLIError for the web, mcpCLIError for /mcp).
 //
-// It no longer necessarily RUNS the CLI. Concurrent callers of the same key
+// A stored payload that is not valid JSON (truncated write, foreign key
+// collision) is treated as a miss rather than served: a cache can only ever
+// make the response faster, never different.
+//
+// A miss does not necessarily RUN the CLI. Concurrent callers of the same key
 // share one run (singleflight.go): the first starts it, the rest wait for it and
 // receive its bytes. Sharing is safe precisely because the child is keyless —
 // the same argument that makes the payload cacheable across callers makes it
 // shareable between simultaneous ones. Callers of different keys never wait on
 // each other.
 //
-// Note what is deliberately absent: no Redis error can reach this function's
-// HTTP response. cacheStore.Set is fire-and-forget inside the run, so the worst
-// a broken cache can do is make every request take this route — precisely how
-// the server behaved before the cache existed.
-func runCLIRaw(ctx context.Context, w http.ResponseWriter, b byok, cacheKey string, args []string) ([]byte, bool) {
+// The cache write is INSIDE the shared run: it belongs to the run that produced
+// the bytes, not to whichever caller happens to still be waiting when it
+// finishes. That is what keeps N concurrent callers at one CLI run AND one
+// cache write instead of N of each.
+//
+// Note what is deliberately absent: no Redis error can reach a caller.
+// cacheStore.Set is fire-and-forget inside the run, so the worst a broken cache
+// can do is make every request take the run — precisely how the server behaved
+// before the cache existed.
+func runSharedCLI(ctx context.Context, cacheKey string, args []string) ([]byte, error) {
+	if cacheKey != "" {
+		if cached, ok := cacheStore.Get(ctx, cacheKey); ok {
+			if json.Valid(cached) {
+				return cached, nil
+			}
+			log.Printf("cache: entry %s is not valid JSON, recomputing", cacheKey)
+		}
+	}
 	raw, _, err := cliFlight.Do(ctx, cacheKey, func(runCtx context.Context) ([]byte, error) {
 		// The slot is taken INSIDE the shared run, not around it. A caller that
 		// joins an in-flight run spawns no process, so charging it a slot would
@@ -773,11 +808,7 @@ func runCLIRaw(ctx context.Context, w http.ResponseWriter, b byok, cacheKey stri
 		}
 		return out, nil
 	})
-	if err != nil {
-		writeCLIError(w, b, err)
-		return nil, false
-	}
-	return raw, true
+	return raw, err
 }
 
 // cliError is a CLI-leg failure with the HTTP status it should produce. It is
@@ -818,7 +849,7 @@ func writeCLIError(w http.ResponseWriter, b byok, err error) {
 // runCLIOnce runs the child CLI exactly once and returns its validated JSON.
 // It is the only place a child process is spawned.
 func runCLIOnce(ctx context.Context, args []string) ([]byte, error) {
-	args = append(args, cliPacingArgs...)
+	args = withPacingArgs(args)
 
 	// #nosec G204 -- args are fixed subcommands/flags plus user text as discrete
 	// argv elements (no shell); the child env carries no keys at all.
@@ -868,8 +899,9 @@ func runCLIOnce(ctx context.Context, args []string) ([]byte, error) {
 	return raw, nil
 }
 
-// decodePOST enforces POST + decodes a JSON body into dst. On any failure it
-// writes the response and returns false.
+// decodePOST enforces POST + decodes a JSON body into dst. The body is capped at
+// 1 MB (413 beyond that) and must hold exactly one JSON value: data after it is
+// rejected. On any failure it writes the response and returns false.
 func decodePOST(w http.ResponseWriter, r *http.Request, dst any) bool {
 	if r.Method != http.MethodPost {
 		writeError(w, http.StatusMethodNotAllowed, "use POST")
@@ -877,10 +909,30 @@ func decodePOST(w http.ResponseWriter, r *http.Request, dst any) bool {
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	if err := dec.Decode(dst); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
+		writeDecodeError(w, err)
+		return false
+	}
+	// Decode stops after the first JSON value, so anything left in the body would
+	// be silently ignored. Whitespace is fine; a second value or garbage is not.
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		if err == nil {
+			err = errors.New("unexpected data after the request object")
+		}
+		writeDecodeError(w, err)
 		return false
 	}
 	return true
+}
+
+// writeDecodeError answers a failed body read: 413 when the 1 MB cap was hit,
+// 400 for everything else.
+func writeDecodeError(w http.ResponseWriter, err error) {
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		writeError(w, http.StatusRequestEntityTooLarge, "request body too large")
+		return
+	}
+	writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
 }
 
 // ---- single-claim endpoints (consensus, evidence, gaps, controversies) ------
@@ -898,6 +950,22 @@ type claimRequest struct {
 // handleClaimCmd is the shared handler for every subcommand whose CLI shape is
 // "<subcommand> <claim> --json --limit <n>". defLimit is that subcommand's CLI
 // default, used when the caller omits or over-ranges limit.
+// maxClaimRunes caps a claim, counted in characters after normalizeClaim. The
+// claim is passed to the CLI as one argv element (Linux exec fails at 128 KiB,
+// which surfaced as a 502 leaking the binary path) and goes in full into the
+// LLM prompt, so an unbounded claim also costs LLM tokens.
+const maxClaimRunes = 500
+
+// claimTooLong returns a client-facing error when claim exceeds maxClaimRunes,
+// or "" when it is within the limit. name is the request field ("claim",
+// "claim1", "claim2").
+func claimTooLong(name, claim string) string {
+	if utf8.RuneCountInString(claim) > maxClaimRunes {
+		return fmt.Sprintf("%s is too long (max %d characters)", name, maxClaimRunes)
+	}
+	return ""
+}
+
 func handleClaimCmd(w http.ResponseWriter, r *http.Request, subcommand string, defLimit int) {
 	setCORS(w)
 	if preflight(w, r) {
@@ -917,13 +985,17 @@ func handleClaimCmd(w http.ResponseWriter, r *http.Request, subcommand string, d
 		writeError(w, http.StatusBadRequest, "claim is required")
 		return
 	}
+	if msg := claimTooLong("claim", req.Claim); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
 	b, ok := extractBYOK(w, r, req.Provider, req.Model)
 	if !ok {
 		return
 	}
 	limit := clampLimit(req.Limit, defLimit)
 	claims := []string{req.Claim}
-	args := []string{subcommand, req.Claim, "--json", "--limit", fmt.Sprintf("%d", limit)}
+	args := claimArgs(subcommand, limit, req.Claim)
 	runCLIJSON(w, r, b, subcommand, claims, args, cacheKey(subcommand, limit, claims))
 }
 
@@ -969,13 +1041,19 @@ func handleCompare(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "both claim1 and claim2 are required")
 		return
 	}
+	for _, c := range []struct{ name, claim string }{{"claim1", req.Claim1}, {"claim2", req.Claim2}} {
+		if msg := claimTooLong(c.name, c.claim); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+	}
 	b, ok := extractBYOK(w, r, req.Provider, req.Model)
 	if !ok {
 		return
 	}
 	limit := clampLimit(req.Limit, 40)
 	claims := []string{req.Claim1, req.Claim2}
-	args := []string{"compare", req.Claim1, req.Claim2, "--json", "--limit", fmt.Sprintf("%d", limit)}
+	args := claimArgs("compare", limit, req.Claim1, req.Claim2)
 	runCLIJSON(w, r, b, "compare", claims, args, cacheKey("compare", limit, claims))
 }
 
@@ -1076,9 +1154,7 @@ func truncate(s string, max int) string {
 // quoteToken quotes a short untrusted token for safe inclusion in an error
 // message, stripping control bytes so it can't echo terminal escapes.
 func quoteToken(s string) string {
-	if len(s) > 40 {
-		s = s[:40]
-	}
+	s = truncateUTF8(s, 40)
 	return "\"" + strings.Map(func(r rune) rune {
 		if r < 0x20 {
 			return '?'
