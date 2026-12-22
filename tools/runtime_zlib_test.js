@@ -42,7 +42,7 @@ if (lastFrom < 0) {
 
 check(
   "(a) final stage is alpine:3.24 (found: " + lines[lastFrom] + ")",
-  /^FROM alpine:3\.24(@sha256:[0-9a-f]{64})?\s*$/.test(lines[lastFrom])
+  /^FROM alpine:3\.24(@sha256:[0-9a-f]{64})?( AS runtime)?\s*$/.test(lines[lastFrom])
 );
 
 // Join backslash continuations so a multi-line RUN is one instruction.

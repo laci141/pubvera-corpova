@@ -11,6 +11,10 @@ All notable changes to Corpova are listed here. The format follows
 - The daily limit message says when the limit resets and no longer mentions plans.
 - Other refused requests show the server's message under "Not available".
 
+### Fixed
+
+- The image build no longer reuses a cached package layer, so security fixes such as busybox 1.37.0-r35 are installed.
+
 ### Removed
 
 - The server-side trial key and the note that named its model.
