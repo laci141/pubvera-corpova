@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to Corpova are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## 2026-12-22
+
+### Changed
+
+- Corpova is free. AI synthesis runs only with your own API key; without a key you get the heuristic result.
+- The daily limit message says when the limit resets and no longer mentions plans.
+- Other refused requests show the server's message under "Not available".
+
+### Removed
+
+- The server-side trial key and the note that named its model.
+- The model restriction and its "Model not included" message.

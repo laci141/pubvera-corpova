@@ -6,25 +6,21 @@
 // makes ONE in-process chat-completions call (providers.go) to synthesize the
 // CLI output into a structured verdict.
 //
-// Two key sources, never mixed:
-//   - BYOK: the caller's own key, from the X-LLM-Key header. This is the only
-//     source for free, pro and max, and remains available to everyone.
-//   - The server's own DEEPSEEK_API_KEY, handed ONLY to trial-tier callers who
-//     supplied no key of their own. The operator pays for those calls, so
-//     tier.go pins them to one model.
+// One key source: BYOK, the caller's own key from the X-LLM-Key header. The
+// server has no key of its own to spend, so a request without that header gets
+// the heuristic result, whatever X-Pubvera-Tier says.
 //
 // SECURITY MODEL (enforced below and in providers.go, do not weaken):
 //   - A key lives in memory only for the duration of one request and one
 //     outbound HTTPS call.
 //   - The key is NEVER logged, printed, persisted, or passed to the child CLI.
 //     buildChildEnv() passes the child ONLY the variables in childEnvAllowlist;
-//     every other variable of this process (the server's own DEEPSEEK_API_KEY,
-//     REDIS_PASSWORD, INTERNAL_RECORD_TOKEN, anything added later) is dropped.
+//     every other variable of this process (a DEEPSEEK_API_KEY still set on the
+//     host, REDIS_PASSWORD, INTERNAL_RECORD_TOKEN, anything added later) is dropped.
 //     allProviderEnvVars is a second, explicit deny on top of that allowlist.
 //   - Any CLI stderr or LLM provider diagnostic surfaced to the client passes
 //     through redact()/sanitizeLLMError(), which remove the key substring so a
-//     key echoed in an error can never escape. redact() is given b.key, so a
-//     server key is redacted on exactly the same path as a caller's key.
+//     key echoed in an error can never escape.
 package main
 
 import (
@@ -64,28 +60,20 @@ func cliBinaryPath() string {
 	return filepath.Join("bin", name)
 }
 
-// serverKeyEnvVar holds the operator's own DeepSeek key. It is the ONE key this
-// process may spend on a caller's behalf, and only for the trial tier. Empty or
-// unset simply means the fallback does not exist — every caller is then BYOK,
-// which is the pre-trial behaviour.
-const serverKeyEnvVar = "DEEPSEEK_API_KEY"
-
 // allProviderEnvVars is every provider key env var a CLI might conceivably
 // read. buildChildEnv strips ALL of them from the inherited environment so the
 // child never sees any provider key — the child is always keyless; LLM calls
 // happen in-process (providers.go).
 //
-// serverKeyEnvVar is on this list deliberately. It is the one variable this
-// process is EXPECTED to have set, which makes it the most likely to leak into
-// a child; being present in the server's own environment is precisely why it
-// must be stripped from the child's.
+// DEEPSEEK_API_KEY stays on this list deliberately. This server no longer reads
+// it, but a host may still have it set, and it must never reach the child.
 var allProviderEnvVars = []string{
 	"ANTHROPIC_API_KEY",
 	"OPENAI_API_KEY",
 	"GEMINI_API_KEY",
 	"GROQ_API_KEY",
 	"MISTRAL_API_KEY",
-	serverKeyEnvVar,
+	"DEEPSEEK_API_KEY",
 }
 
 // consensusResponse wraps the CLI's raw JSON verbatim. stance_source is
@@ -98,16 +86,6 @@ type consensusResponse struct {
 	StanceSource string        `json:"stance_source"`
 	LLMSynthesis *llmSynthesis `json:"llm_synthesis,omitempty"`
 	LLMError     string        `json:"llm_error,omitempty"`
-	// ServerKey reports that this answer was produced with the SERVER's own
-	// provider key (the trial fallback in extractBYOK), not with a key the
-	// caller supplied. It exists so the UI can name the model that actually
-	// ran: the fallback rewrites the provider to deepseek, so a trial caller
-	// who picked something else in the dropdown was answered by a different
-	// model than the one on screen. Set inside the LLMSynthesis block below,
-	// so it is true only when an LLM really ran — /api/gaps and /api/evidence
-	// call no provider at all and must not report a model they never used.
-	// omitempty keeps it off every BYOK response: absent, never false.
-	ServerKey bool `json:"server_key,omitempty"`
 	// Divergence reports that the keyless heuristic verdict and the LLM
 	// synthesis reached different conclusions, so the two blocks the UI shows
 	// cannot both be right. It is false whenever they agree and false whenever
@@ -271,11 +249,7 @@ func main() {
 	cacheStore = newRedisCacheFromEnv()
 	cacheStore.probeAsync()
 
-	// Presence only — never the value, never a prefix, never a length that could
-	// narrow a guess. An operator needs to know whether the trial fallback is
-	// armed; nobody reading a log needs anything else about it.
-	log.Printf("corpova listening on %s (CLI: %s, trial key: %v)",
-		addr, cliBinaryPath(), serverProviderKey() != "")
+	log.Printf("corpova listening on %s (CLI: %s)", addr, cliBinaryPath())
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("server error: %v", err)
 	}
@@ -439,19 +413,6 @@ type byok struct {
 	provider string
 	key      string
 	model    string
-	// serverKey is true when key came from the server's own credentials rather
-	// than from the caller. The operator pays for those calls, so tier.go pins
-	// them to one model regardless of tier. It is never set for a key that
-	// arrived in a request header.
-	serverKey bool
-}
-
-// serverProviderKey returns the operator's own provider key, or "" when none is
-// configured. Read per call rather than cached at startup so that restarting
-// with the variable set is enough to arm the fallback — there is no second
-// place to keep it in sync.
-func serverProviderKey() string {
-	return strings.TrimSpace(os.Getenv(serverKeyEnvVar))
 }
 
 // extractBYOK reads the X-LLM-Key header, resolves the provider (from the
@@ -460,11 +421,8 @@ func serverProviderKey() string {
 // on success; on a client error it writes the response and returns false so
 // the caller stops.
 //
-// When no key is supplied there are two outcomes. A trial-tier caller falls
-// back to the server's own key (the point of the trial: no key to paste). Every
-// other tier succeeds with a heuristic (keyless) decision exactly as before —
-// free callers in particular are never handed the server's key, so a free
-// signup cannot spend the operator's money.
+// When no key is supplied the decision is keyless (heuristic) on every tier:
+// X-Pubvera-Tier is not read, and there is no server key to fall back to.
 func extractBYOK(w http.ResponseWriter, r *http.Request, bodyProvider, bodyModel string) (byok, bool) {
 	// The model override is validated even on keyless requests so a malformed
 	// value fails the same way regardless of key presence. Its value is never
@@ -478,22 +436,6 @@ func extractBYOK(w http.ResponseWriter, r *http.Request, bodyProvider, bodyModel
 	// accidentally log).
 	key := strings.TrimSpace(r.Header.Get("X-LLM-Key"))
 	if key == "" {
-		// The tier comes from Caddy's forward_auth (copy_headers
-		// X-Pubvera-User X-Pubvera-Tier). Absent locally, which is why the
-		// comparison is exact: `go run .` must not hand out the server key.
-		if strings.TrimSpace(r.Header.Get("X-Pubvera-Tier")) == trialTier {
-			if sk := serverProviderKey(); sk != "" {
-				// The model override is carried through so the gate sees what
-				// the caller actually asked for and can refuse it by name,
-				// rather than silently answering with a different model.
-				return byok{
-					provider:  freeTierProvider,
-					key:       sk,
-					model:     model,
-					serverKey: true,
-				}, true
-			}
-		}
 		return byok{}, true
 	}
 	provider := strings.ToLower(strings.TrimSpace(bodyProvider))
@@ -573,14 +515,6 @@ var cliPacingArgs = []string{"--rate-limit", "0.15", "--timeout", "100s"}
 const requestBudget = 120 * time.Second
 
 func runCLIJSON(w http.ResponseWriter, r *http.Request, b byok, endpoint string, claims []string, args []string, cacheKey string) {
-	// The plan gate runs first — before the CLI child, and therefore before the
-	// llmSynthesize call further down. A refused request must not consume an
-	// OpenAlex run it will never be allowed to synthesize over, and nothing has
-	// been written to the response body yet, so a 403 is still possible here.
-	if !enforceTierGate(w, r, b, endpoint) {
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), requestBudget)
 	defer cancel()
 
@@ -640,11 +574,6 @@ func runCLIJSON(w http.ResponseWriter, r *http.Request, b byok, endpoint string,
 	var model string
 	var inTok, outTok int
 	if resp.LLMSynthesis != nil {
-		// Inside this block on purpose: b.serverKey says whose key WOULD have
-		// been used, this says an LLM actually used it. gaps and evidence never
-		// synthesize, so they leave the field absent rather than naming a model
-		// that never ran.
-		resp.ServerKey = b.serverKey
 		model = resp.LLMSynthesis.Model
 		inTok = resp.LLMSynthesis.InputTokens
 		outTok = resp.LLMSynthesis.OutputTokens
