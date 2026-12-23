@@ -9,6 +9,10 @@ All notable changes to Corpova are listed here. The format follows
 
 - The scientific-consensus CLI is built from upstream commit dfbdc48, which updates golang.org/x/net to v0.64.0.
 
+### Fixed
+
+- The CLI gets the path of its config file again, so OpenAlex requests use the configured key instead of the shared anonymous quota.
+
 ## 2026-12-22
 
 ### Changed

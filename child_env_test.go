@@ -46,6 +46,7 @@ func TestFilterChildEnvAllowlist(t *testing.T) {
 		"DEEPSEEK_API_KEY=sk-server",
 		"ANTHROPIC_API_KEY=sk-ant",
 		"SCIENTIFIC_CONSENSUS_BASE_URL=http://evil.example",
+		"SCIENTIFIC_CONSENSUS_CONFIG=/etc/pubvera/openalex-config.toml",
 		"NCBI_API_KEY=ncbi",
 		"FUTURE_SECRET=x",
 		"HTTPS_PROXY=http://proxy:3128",
@@ -53,7 +54,7 @@ func TestFilterChildEnvAllowlist(t *testing.T) {
 		"NOEQUALS",
 	}
 	got := filterChildEnv(base)
-	want := []string{"PATH=/usr/bin", "HOME=/home/app", "NCBI_API_KEY=ncbi", "HTTPS_PROXY=http://proxy:3128"}
+	want := []string{"PATH=/usr/bin", "HOME=/home/app", "SCIENTIFIC_CONSENSUS_CONFIG=/etc/pubvera/openalex-config.toml", "NCBI_API_KEY=ncbi", "HTTPS_PROXY=http://proxy:3128"}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("filterChildEnv:\n got  %q\n want %q", got, want)
 	}
