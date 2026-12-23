@@ -42,7 +42,7 @@ if (lastFrom < 0) {
 
 check(
   "(a) final stage is alpine:3.24 (found: " + lines[lastFrom] + ")",
-  /^FROM alpine:3\.24(@sha256:[0-9a-f]{64})?\s*$/.test(lines[lastFrom])
+  /^FROM alpine:3\.24(@sha256:[0-9a-f]{64})?( AS runtime)?\s*$/.test(lines[lastFrom])
 );
 
 // Join backslash continuations so a multi-line RUN is one instruction.
@@ -71,11 +71,13 @@ check("(d) no apk upgrade without a package name (found " + bareUpgrade.length +
 // (was 9c736cce2146): the pin line sits before the first FROM.
 // Re-pinned on 2026-12-11 for the Go 1.27.4 -> 1.27.5 builder bump
 // (GO-2026-7052, -7051, -7049, -7038; was 6bed68f2fec2).
+// Re-pinned on 2026-12-23 for the PP_LIBRARY_COMMIT bump to dfbdc4836c1c
+// (golang.org/x/net v0.64.0; was d59f00a93222).
 const buildStages = lines.slice(0, lastFrom).join("\n") + "\n";
 const hash = crypto.createHash("sha256").update(buildStages).digest("hex");
 check(
   "(e) build stages unchanged (sha256 " + hash.slice(0, 12) + ")",
-  hash === "d59f00a93222d2e25b4d067f6dccd472f8e71df4908ab77f73218900089e60de"
+  hash === "7f3626805e1c9ca1c9dbacdf67e061762f58ad9cc887f1a359f0b82a146cbc74"
 );
 
 if (failed) {

@@ -2701,57 +2701,17 @@
         return `<div class="result-card"><h3>Sign-in required</h3><p>Please sign in to run an analysis.</p>${btn}</div>`;
       }
       if (status === 403) {
-        // A valid token that is not allowed through: either the plan does not
-        // include this app, or the period's quota is used up. Upgrading is the
-        // way out of both, but prices belong on the pricing page, not here.
-        if (String(d.reason || '') === 'app_locked') {
-          return `<div class="result-card"><h3>Not included in your plan</h3><p>Corpova is not part of your current plan. Upgrading your plan unlocks it.</p></div>`;
+        // A valid token that is not allowed through. pubvera-auth sends reason,
+        // message and resets_at. The daily limit counts every analysis, runs
+        // with a personal key included, so no way around it is offered here.
+        if (String(d.reason || '') === 'daily_limit') {
+          const resets = resetsAtText(d.resets_at);
+          let msg = "You have used today's free analyses.";
+          if (resets) msg += ` Your quota resets on ${resets}.`;
+          return `<div class="result-card"><h3>Daily limit reached</h3><p>${esc(msg)}</p></div>`;
         }
-        // model_locked cannot use the money/count split below: tier.go sends
-        // only error and message for it, so there is no reason field to test
-        // and its message names neither budget nor credit — it would fall to
-        // the count branch and claim a limit was reached when none was.
-        if (String(d.error || '') === 'model_locked') {
-          const m = String(d.message || '').trim() ||
-            'The model you selected is not included in your plan. Enter your own API key to use other models.';
-          return `<div class="result-card"><h3>Model not included</h3><p>${esc(m)} Upgrading your plan unlocks more models.</p></div>`;
-        }
-        // lifetime_exhausted counts every logged run, including runs made
-        // during a trial that has since expired. "Free allowance" is wrong
-        // for such a user, so this branch uses wording that is true for both
-        // a free user and an ex-trial user. A personal API key does not lift
-        // a count limit, so no BYOK sentence is offered here.
-        if (String(d.reason || '') === 'lifetime_exhausted') {
-          return `<div class="result-card"><h3>Included analyses used up</h3><p>The analyses included with your account are used up. Upgrading your plan lets you continue.</p></div>`;
-        }
-        // check_budget writes the wording next to the rule that produced it,
-        // and pubvera-auth forwards it as message. Using it matters because the
-        // refusals are not all the same shape: lifetime_exhausted and
-        // daily_limit are counts, budget_exhausted and daily_budget_exhausted
-        // are money. The trial tier has no count limit at all, so telling one
-        // of its users they ran out of analyses names a limit that does not
-        // exist — the actual one was a daily credit of a few cents.
-        //
-        // The generic sentence stays as the fallback for a refusal that
-        // arrives without a message, and the heading follows the same split so
-        // it cannot contradict the body.
-        const dbMsg = String(d.message || '').trim();
-        const money = /budget|credit/i.test(String(d.reason || '') + ' ' + dbMsg);
-        let msg = dbMsg || 'You have used up the analyses included in your plan for this period.';
-        const resets = resetsAtText(d.resets_at);
-        if (resets) msg += ` Your quota resets on ${resets}.`;
-        // Do not repeat the upgrade advice when the database message already
-        // gives it, which is what produced two "upgrade" sentences in a row.
-        if (!/upgrad/i.test(dbMsg)) msg += ' Upgrading your plan raises the limit.';
-        // A money refusal (daily AI credit / budget) has a second, FREE way
-        // out that costs the user nothing to try: BYOK is ungated on every
-        // tier, and an analysis paid with the caller's own key is not metered
-        // here at all. Offering only "upgrade" hid that. A count limit
-        // (Analysis limit reached) is NOT lifted by a personal key, so that
-        // branch stays exactly as it was.
-        if (money) msg += ' Or enter your own API key — analyses paid with your own key have no daily limit.';
-        const head = money ? 'AI credit used up' : 'Analysis limit reached';
-        return `<div class="result-card"><h3>${esc(head)}</h3><p>${esc(msg)}</p></div>`;
+        const reason = String(d.message || '').trim() || 'This request is not allowed for your account.';
+        return `<div class="result-card"><h3>Not available</h3><p>${esc(reason)}</p></div>`;
       }
       if (status === 503) {
         // The quota service could not be reached. The request was not rejected
@@ -2774,34 +2734,6 @@
     function fx(n) { const v = Number(n); return isNaN(v) ? '—' : v.toFixed(2); }
     function num(n) { return (Number(n) || 0).toLocaleString('en-US'); }
 
-    // Render the LLM post-processing block: a synthesis card when the provider
-    // call succeeded, a soft warning when it failed (the CLI result below is
-    // still valid either way). When the model returned an excluded-studies list
-    // (studies it judged off-topic or too weak to count), show it so the
-    // filtering is transparent.
-    // serverKeyNote discloses that the answer was produced with the SERVER's
-    // included trial key rather than a key the user pasted. It matters because
-    // the fallback (main.go extractBYOK) rewrites the provider to deepseek: a
-    // trial user who picked "Moonshot Kimi" in the dropdown and left the key
-    // field empty was answered by deepseek-chat, and nothing on the page said
-    // so. The dropdown is deliberately NOT locked — the frontend cannot see
-    // X-Pubvera-Tier (it lives in a Caddy header), so a lock keyed on the empty
-    // key field would also fire for free users, who get no server key and must
-    // choose a provider.
-    //
-    // The model is read from the response, never hardcoded: the server is the
-    // only thing that knows which model actually ran. If it does not name one,
-    // the line is omitted entirely rather than guessed at — same rule as
-    // corpusRetrieved / boolCell, absent means not measured, and an unknown
-    // model must not be asserted as a known one.
-    function serverKeyNote(data) {
-      if (!data || data.server_key !== true) return '';
-      const model = (data.llm_synthesis && data.llm_synthesis.model) || '';
-      if (!model) return '';
-      return `<div class="quiet-note">Analysed with <b>${esc(model)}</b> using the included trial key.
-        Enter your own API key above to run Kimi, Gemini or Claude.</div>`;
-    }
-
     // key_evidence arrives in either of two shapes and the server keeps both:
     // bare strings, which is what the prompt asked for before it started asking
     // for a DOI per point, and {point, doi} objects, which is what it asks for
@@ -2814,6 +2746,11 @@
       return '';
     }
 
+    // Render the LLM post-processing block: a synthesis card when the provider
+    // call succeeded, a soft warning when it failed (the CLI result below is
+    // still valid either way). When the model returned an excluded-studies list
+    // (studies it judged off-topic or too weak to count), show it so the
+    // filtering is transparent.
     function renderSynthesis(data) {
       let html = '';
       if (data.llm_error) {
@@ -2855,7 +2792,6 @@
       }
       html += `
         <div class="result-card stance-card stance-${stanceKey}">
-          ${serverKeyNote(data)}
           <h3>🤖 LLM Synthesis <span class="synthesis-source">${esc(data.stance_source)} · ${esc(s.model)}</span></h3>
           <p class="u-my-05">
             <span class="synthesis-badge">${esc(s.stance)}</span>

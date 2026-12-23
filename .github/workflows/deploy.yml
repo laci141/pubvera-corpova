@@ -199,6 +199,8 @@ jobs:
           build-args: |
             APP_VERSION=${{ steps.version.outputs.version || 'dev' }}
           cache-from: type=gha
+          # The apk upgrade must not come from a stale cached layer (see Dockerfile).
+          no-cache-filters: runtime
 
       - name: Check the CLI commit label
         run: |
@@ -246,6 +248,8 @@ jobs:
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
+          # The apk upgrade must not come from a stale cached layer (see Dockerfile).
+          no-cache-filters: runtime
           cache-to: type=gha,mode=max
 
       - name: Write image ID

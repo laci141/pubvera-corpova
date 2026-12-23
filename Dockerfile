@@ -16,7 +16,7 @@
 #
 # Stage 2 builds the web server for linux/amd64 from all root *.go files
 # (main.go, providers.go, mcp.go and the rest).
-ARG PP_LIBRARY_COMMIT=ef6726233ef7a699a957c9a1a0047bda9cb4ba5b
+ARG PP_LIBRARY_COMMIT=dfbdc4836c1c2cb182b6a9fd46caebfa58d82e26
 
 # ---- Stage 1: build the CLI from upstream source -----------------------------
 FROM golang:1.27.5-alpine AS cli-builder
@@ -45,7 +45,11 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-X main.a
 # Grantvera, Bibliovera and Trialvera. The running image reported 3.24.2 in
 # /etc/alpine-release before this change, so the pin keeps the same base
 # and only stops a silent jump to the next Alpine release.
-FROM alpine:3.24
+FROM alpine:3.24 AS runtime
+# The stage has a name because CI rebuilds it on every run (no-cache-filters:
+# runtime in .github/workflows/deploy.yml). A cached apk layer keeps the package
+# versions of the build that wrote the cache: on 2026-12-22 it still held
+# busybox 1.37.0-r32 while the fixes were in 1.37.0-r33 to r35.
 # ca-certificates: the CLI makes HTTPS calls to PubMed/OpenAlex/Crossref and,
 # when a BYOK key is supplied, to the LLM providers.
 # zlib is upgraded by name for CVE-2026-4738 (1.3.2-r1 -> 1.4-r0, measured in

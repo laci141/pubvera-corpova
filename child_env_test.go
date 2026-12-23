@@ -77,8 +77,8 @@ func TestChildEnvAllowlistHasNoProviderKey(t *testing.T) {
 	}
 	saved := childEnvAllowlist
 	defer func() { childEnvAllowlist = saved }()
-	childEnvAllowlist = append(append([]string{}, saved...), serverKeyEnvVar)
-	if got := filterChildEnv([]string{serverKeyEnvVar + "=sk-server"}); len(got) != 0 {
+	childEnvAllowlist = append(append([]string{}, saved...), "DEEPSEEK_API_KEY")
+	if got := filterChildEnv([]string{"DEEPSEEK_API_KEY=sk-server"}); len(got) != 0 {
 		t.Fatalf("deny list did not catch an allowlisted provider key: %q", got)
 	}
 }
@@ -93,7 +93,7 @@ func TestBuildChildEnvRealProcess(t *testing.T) {
 	}
 	t.Setenv("REDIS_PASSWORD", "redis-secret")
 	t.Setenv("INTERNAL_RECORD_TOKEN", "record-secret")
-	t.Setenv(serverKeyEnvVar, "sk-server")
+	t.Setenv("DEEPSEEK_API_KEY", "sk-server")
 	t.Setenv("NCBI_API_KEY", "ncbi")
 	t.Setenv("TZ", "UTC")
 	cmd := exec.Command(envBin)

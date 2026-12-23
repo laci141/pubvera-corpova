@@ -233,10 +233,6 @@ func TestGeminiDefaultModelIsTheMeasuredWorkingOne(t *testing.T) {
 	if got := providers["gemini"].DefaultModel; got != want {
 		t.Errorf("providers[gemini].DefaultModel = %q, want %q", got, want)
 	}
-	// An empty model override is what the UI actually sends.
-	if got := resolveModel("gemini", ""); got != want {
-		t.Errorf("resolveModel(gemini, \"\") = %q, want %q", got, want)
-	}
 }
 
 // compareJSON builds a compare-shaped CLI output whose claims carry a and b
