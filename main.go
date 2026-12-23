@@ -996,12 +996,13 @@ func handleCompare(w http.ResponseWriter, r *http.Request) {
 // UserHomeDir, UserConfigDir and TempDir in library/other/scientific-consensus):
 // HOME for its config and cache paths, TMPDIR as the fallback directory, and
 // the two optional source keys NCBI_API_KEY and SEMANTIC_SCHOLAR_API_KEY
-// (PubMed and Semantic Scholar rate limits). PATH, TZ, the locale and the
+// (PubMed and Semantic Scholar rate limits). SCIENTIFIC_CONSENSUS_CONFIG is
+// the path of the mounted file that holds the OpenAlex key; without it every
+// OpenAlex request is keyless and shares the small anonymous quota. PATH, TZ, the locale and the
 // TLS / proxy variables are the standard process environment Go's runtime,
 // net/http and crypto/x509 read. Variables the CLI reads that are deliberately
 // NOT here: every LLM provider key (the child stays keyless), and
-// SCIENTIFIC_CONSENSUS_BASE_URL / SCIENTIFIC_CONSENSUS_CONFIG /
-// SCIENTIFIC_CONSENSUS_FEEDBACK_* / PRINTING_PRESS_* / KALM_SERVER_URL, which
+// SCIENTIFIC_CONSENSUS_BASE_URL / SCIENTIFIC_CONSENSUS_FEEDBACK_* / PRINTING_PRESS_* / KALM_SERVER_URL, which
 // would redirect, reconfigure or report from the child.
 var childEnvAllowlist = []string{
 	"PATH",
@@ -1020,6 +1021,7 @@ var childEnvAllowlist = []string{
 	"no_proxy",
 	"NCBI_API_KEY",
 	"SEMANTIC_SCHOLAR_API_KEY",
+	"SCIENTIFIC_CONSENSUS_CONFIG",
 }
 
 // buildChildEnv returns the environment for the child CLI process: only the
