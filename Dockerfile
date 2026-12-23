@@ -16,7 +16,7 @@
 #
 # Stage 2 builds the web server for linux/amd64 from all root *.go files
 # (main.go, providers.go, mcp.go and the rest).
-ARG PP_LIBRARY_COMMIT=ef6726233ef7a699a957c9a1a0047bda9cb4ba5b
+ARG PP_LIBRARY_COMMIT=dfbdc4836c1c2cb182b6a9fd46caebfa58d82e26
 
 # ---- Stage 1: build the CLI from upstream source -----------------------------
 FROM golang:1.27.5-alpine AS cli-builder

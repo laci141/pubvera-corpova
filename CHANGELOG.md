@@ -3,6 +3,12 @@
 All notable changes to Corpova are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-12-23
+
+### Changed
+
+- The scientific-consensus CLI is built from upstream commit dfbdc48, which updates golang.org/x/net to v0.64.0.
+
 ## 2026-12-22
 
 ### Changed
