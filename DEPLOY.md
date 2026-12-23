@@ -115,17 +115,17 @@ unticked or "Clear key" is pressed.
 
 | provider | base_url | default model | get a key |
 |---|---|---|---|
-| `anthropic` | api.anthropic.com/v1 (native Messages API) | claude-haiku-5-5 | console.anthropic.com |
-| `openai` | api.openai.com/v1 | gpt-5-mini | platform.openai.com |
-| `gemini` | generativelanguage.googleapis.com/v1beta/openai | gemini-2.5-flash | aistudio.google.com/apikey |
+| `anthropic` | api.anthropic.com/v1 (native Messages API) | claude-sonnet-5-6 | console.anthropic.com |
+| `openai` | api.openai.com/v1 | gpt-6.2-sol | platform.openai.com |
+| `gemini` | generativelanguage.googleapis.com/v1beta/openai | gemini-helium | aistudio.google.com/apikey |
 | `groq` | api.groq.com/openai/v1 | llama-3.3-70b-versatile | console.groq.com |
 | `mistral` | api.mistral.ai/v1 | mistral-small-latest | console.mistral.ai |
-| `deepseek` | api.deepseek.com | deepseek-chat | platform.deepseek.com |
+| `deepseek` | api.deepseek.com | deepseek-flash | platform.deepseek.com |
 | `zai` | api.z.ai/api/paas/v4 | glm-5 | z.ai/model-api |
 | `moonshot` | api.moonshot.ai/v1 | kimi-k2.6 | platform.moonshot.ai |
 | `qwen` | dashscope-intl.aliyuncs.com/compatible-mode/v1 | qwen3-max | Alibaba Cloud Model Studio |
 | `minimax` | api.minimax.io/v1 | MiniMax-M2.7 | platform.minimax.io |
-| `xai` | api.x.ai/v1 | grok-4-fast | console.x.ai |
+| `xai` | api.x.ai/v1 | grok-4.7 | console.x.ai |
 | `openrouter` | openrouter.ai/api/v1 | deepseek/deepseek-chat | openrouter.ai/keys |
 
 All providers except `anthropic` speak the OpenAI chat-completions format.

@@ -8,10 +8,13 @@ All notable changes to Corpova are listed here. The format follows
 ### Changed
 
 - The scientific-consensus CLI is built from upstream commit dfbdc48, which updates golang.org/x/net to v0.64.0.
+- Claude Sonnet 5.6 and Gemini Helium are the default models of their providers. Opus 5.6 replaces Opus 5.5 in the list.
+- `DEPLOY.md` names the current default model of every provider, and a test keeps it that way.
 
 ### Fixed
 
 - The CLI gets the path of its config file again, so OpenAlex requests use the configured key instead of the shared anonymous quota.
+- Claude 5.6 requests leave out `temperature`, which these models refuse with HTTP 400.
 
 ## 2026-12-22
 
