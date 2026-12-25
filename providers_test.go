@@ -227,6 +227,9 @@ func TestSynthesisPromptUsesCompactedJSON(t *testing.T) {
 // 2026-11-24 (Laci's decision): gemini-4-hydrogen answered 10 of 10 minimal
 // requests and judged the IMT/COPD study stances right, while flash-lite made
 // two stance errors, so hydrogen is now the default and listed first.
+// 2026-12-25 (Laci's decision): hydrogen stays the default. In one interleaved
+// run hydrogen answered 2 of 5, gemini-3.8-flash 0 of 5 and gemini-helium 0 of
+// 5 (1 of 5 earlier that morning); the misses were HTTP 503 or no response.
 // Re-measure before changing it.
 func TestGeminiDefaultModelIsTheMeasuredWorkingOne(t *testing.T) {
 	const want = "gemini-4-hydrogen"
@@ -334,7 +337,7 @@ func TestHandlerLLMScopeOnlyOnLLMPath(t *testing.T) {
 // export_wysiwyg_test.mjs assert the same four values).
 func TestModelRegistryDefaults(t *testing.T) {
 	want := map[string]string{
-		"anthropic": "claude-sonnet-5-5",
+		"anthropic": "claude-sonnet-5-6",
 		"openai":    "gpt-6.2-sol",
 		"deepseek":  "deepseek-flash",
 		"xai":       "grok-4.7",
@@ -444,6 +447,8 @@ func TestAnthropicTemperatureOmittedForClaude55(t *testing.T) {
 		{"anthropic", "claude-haiku-5-5", false},
 		{"anthropic", "claude-sonnet-5-5", false},
 		{"anthropic", "claude-opus-5-5", false},
+		{"anthropic", "claude-sonnet-5-6", false},
+		{"anthropic", "claude-opus-5-6", false},
 		{"anthropic", "claude-haiku-4-5", true},
 		{"deepseek", "", true},
 	}
@@ -489,7 +494,8 @@ func TestAnthropicTemperatureOmittedForClaude55(t *testing.T) {
 // TestAnthropicThinkingDisabledForHaiku55Only: Haiku 5.5 spends the whole
 // max_tokens budget on thinking and returns no text block, so it alone gets
 // thinking disabled. Sonnet/Opus 5.5 and older models must keep the default
-// (field absent); the 5.5 family never gets temperature.
+// (field absent); the 5.x families never get temperature, and 5.6 answers
+// HTTP 400 to thinking disabled.
 func TestAnthropicThinkingDisabledForHaiku55Only(t *testing.T) {
 	tests := []struct {
 		model        string
@@ -499,6 +505,8 @@ func TestAnthropicThinkingDisabledForHaiku55Only(t *testing.T) {
 		{"claude-haiku-5-5", true, false},
 		{"claude-sonnet-5-5", false, false},
 		{"claude-opus-5-5", false, false},
+		{"claude-sonnet-5-6", false, false},
+		{"claude-opus-5-6", false, false},
 		{"claude-haiku-4-5", false, true},
 	}
 	for _, tc := range tests {

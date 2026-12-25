@@ -62,16 +62,23 @@ for (const [name, ids] of Object.entries(choices)) {
   check("2 " + name + " first suggestion '" + ids[0] + "' is the default '" + serverDefaults[name] + "'", ids[0] === serverDefaults[name]);
 }
 
-const wantGemini = ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"];
+const wantGemini = ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-helium", "gemini-3.8-flash", "gemini-3.6-flash"];
 check("3 gemini list is " + wantGemini.join(", ") + " (found " + (choices.gemini || []).join(", ") + ")",
   JSON.stringify(choices.gemini) === JSON.stringify(wantGemini));
 
 const wantOpenAI = ["gpt-6.2-sol", "gpt-6-luna", "gpt-6.2-astra", "gpt-6.1-terra"];
-const wantAnthropic = ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"];
+const wantAnthropic = ["claude-sonnet-5-6", "claude-haiku-5-5", "claude-opus-5-6"];
 check("5 anthropic list is " + wantAnthropic.join(", ") + " (found " + (choices.anthropic || []).join(", ") + ")",
   JSON.stringify(choices.anthropic) === JSON.stringify(wantAnthropic));
 check("4 openai list is " + wantOpenAI.join(", ") + " (found " + (choices.openai || []).join(", ") + ")",
   JSON.stringify(choices.openai) === JSON.stringify(wantOpenAI));
+
+// The table in DEPLOY.md went stale unnoticed (gpt-5-mini, gemini-2.5-flash).
+const deploy = fs.readFileSync(path.join(__dirname, "..", "DEPLOY.md"), "utf8");
+for (const [name, model] of Object.entries(serverDefaults)) {
+  const row = deploy.split(/\r?\n/).find((l) => l.startsWith("| `" + name + "` |")) || "";
+  check("6 DEPLOY.md names '" + model + "' for " + name, (row.split("|")[3] || "").trim() === model);
+}
 
 if (failed) {
   console.log("\n" + failed + " check(s) failed");

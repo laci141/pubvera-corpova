@@ -3,6 +3,21 @@
 All notable changes to Corpova are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-12-25
+
+### Added
+
+- Gemini Helium can be selected. Gemini 4 Hydrogen stays the default, because Helium answered only 1 of 10 test requests.
+
+### Changed
+
+- Claude Sonnet 5.6 is the default Anthropic model. Opus 5.6 replaces Opus 5.5 in the list.
+- `DEPLOY.md` names the current default model of every provider, and a test keeps it that way.
+
+### Fixed
+
+- Claude 5.6 requests leave out `temperature`, which these models refuse with HTTP 400.
+
 ## 2026-12-23
 
 ### Changed

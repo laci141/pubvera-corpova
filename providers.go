@@ -67,7 +67,7 @@ type providerSpec struct {
 // openrouter is a meta-provider: its model string selects any hosted model
 // (including :free ones), so the UI treats model as effectively required there.
 var providers = map[string]providerSpec{
-	"anthropic":  {"https://api.anthropic.com/v1", "claude-sonnet-5-5", styleAnthropic, false},
+	"anthropic":  {"https://api.anthropic.com/v1", "claude-sonnet-5-6", styleAnthropic, false},
 	"openai":     {"https://api.openai.com/v1", "gpt-6.2-sol", styleOpenAI, false},
 	"gemini":     {"https://generativelanguage.googleapis.com/v1beta/openai", "gemini-4-hydrogen", styleOpenAI, false},
 	"groq":       {"https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", styleOpenAI, false},
@@ -546,7 +546,8 @@ type anthropicThinking struct {
 // the model. Measured 2026-10-09: claude-haiku-5-5 spent the whole 4096
 // max_tokens budget on thinking (stop_reason max_tokens, no text block).
 // Sonnet 5.5 and Opus 5.5 answer fine with the default, so only Haiku 5.5 is
-// listed.
+// listed. Never add a 5.6 model: Anthropic's 5.6 migration guide says thinking
+// cannot be disabled there (HTTP 400).
 func anthropicDisableThinking(model string) bool {
 	return strings.HasPrefix(model, "claude-haiku-5-5")
 }
@@ -556,11 +557,19 @@ func anthropicDisableThinking(model string) bool {
 var errAnthropicNoText = errors.New("provider response contained no text content")
 
 // anthropicSupportsTemperature reports whether the model still accepts the
-// temperature parameter. The Claude 5.5 family (ids containing "-5-5") answers
-// HTTP 400 "`temperature` is deprecated for this model", so the field must be
-// absent from its request body; older models keep receiving it.
+// temperature parameter. The Claude 5.5 family answers HTTP 400 "`temperature`
+// is deprecated for this model", and 5.6 rejects it even at the default value
+// (Anthropic's Sonnet 5.6 migration guide), so the field must be absent from
+// their request body; older models keep receiving it. The check is on the major
+// version, so the next 5.x model does not break: "claude-haiku-4-5" has its 5
+// in the minor place and is not matched.
 func anthropicSupportsTemperature(model string) bool {
-	return !strings.Contains(model, "-5-5")
+	for _, family := range []string{"sonnet", "opus", "haiku", "fable"} {
+		if strings.HasPrefix(model, "claude-"+family+"-5") {
+			return false
+		}
+	}
+	return true
 }
 
 // llmSynthesize makes one chat call to the selected provider and parses the
