@@ -351,7 +351,7 @@ func pickStudiesForLLM(list []json.RawMessage, max int) []json.RawMessage {
 		_ = json.Unmarshal(raw, &s) // an odd entry counts as one without abstract
 		// Spaces go too: "Metaanalysis" and "Meta-analysis" are one title.
 		titles[i] = strings.ReplaceAll(normStanceTitle(s.Title), " ", "")
-		hasAbstract[i] = readableAbstract(s.Abstract)
+		hasAbstract[i] = readableAbstract(s.Title, s.Abstract)
 	}
 	seen := map[string]bool{}
 	// Readable entries first, so the copy that carries the abstract is the one
@@ -382,11 +382,36 @@ func pickStudiesForLLM(list []json.RawMessage, max int) []json.RawMessage {
 	return out
 }
 
+// referenceTail matches a text that ends in a journal reference ("2013;
+// 158(9):691–696.") or a DOI: the whole abstract is then a citation.
+var referenceTail = regexp.MustCompile(`(?i)(\b(19|20)\d\d\b[^.;]{0,12};\s*\d+[^.;]{0,30}\.?|\bdoi:\s*10\.\S+)\s*$`)
+
+// shortAbstract is the length below which the reference and affiliation checks
+// apply. A longer text says something besides them.
+const shortAbstract = 500
+
 // readableAbstract reports whether an abstract says anything about a study.
-// ACP Journal Club records carry "Source Citation <reference>" in its place.
-func readableAbstract(a string) bool {
-	a = strings.ToLower(strings.TrimSpace(a))
-	return a != "" && !strings.HasPrefix(a, "source citation")
+// Each rule is a form the AI set aside as "no results" on the live run of
+// 2026-12-25, where 7 of the 25 places went to such records. A record that
+// fails is not dropped: it only waits behind the readable ones.
+func readableAbstract(title, abstract string) bool {
+	a := strings.ToLower(strings.TrimSpace(abstract))
+	t := strings.ToLower(strings.TrimSpace(title))
+	switch {
+	case a == "", normStanceTitle(a) == normStanceTitle(t): // PubMed repeats the title
+		return false
+	case strings.HasPrefix(a, "source citation"): // ACP Journal Club
+		return false
+	case strings.Contains(a, "search for more papers by this author"): // publisher page text
+		return false
+	case strings.HasPrefix(a, "[this retracts"),
+		strings.HasSuffix(t, "[retraction]"),
+		strings.HasSuffix(t, "[expression of concern]"): // a notice, not a study
+		return false
+	case utf8.RuneCountInString(a) >= shortAbstract:
+		return true
+	}
+	return !referenceTail.MatchString(a) && !strings.Contains(a, "the corresponding author is")
 }
 
 // compactStudyObject applies the all_studies trim (to maxStudies entries) +

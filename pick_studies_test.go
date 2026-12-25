@@ -98,3 +98,36 @@ func TestCompactForLLMReadsLateStudiesWithAbstract(t *testing.T) {
 		t.Error("compare: the late readable study must reach the LLM under both claims")
 	}
 }
+
+// TestReadableAbstract uses the texts of the live run of 2026-12-25: the ones
+// the AI set aside for having no results, and short ones it could use.
+func TestReadableAbstract(t *testing.T) {
+	tests := []struct {
+		name, title, abstract string
+		want                  bool
+	}{
+		{"empty", "A", " ", false},
+		{"source citation", "A", "Source Citation Brugts JJ. BMJ. 2009;338:b2376. 19567909", false},
+		{"bare reference", "A", "B Dawson-Hughes, SS Harris. Effect of calcium and vitamin D supplementation. N Engl J Med. 1997 Sep 4;337:670–6.", false},
+		{"bare reference with issue", "A", "Moyer VA. Vitamin D and calcium supplementation to prevent fractures. Ann Intern Med. 2013; 158(9):691–696.", false},
+		{"bare doi", "A", "The Back Letter: January 2015 - Volume 30 - Issue 1 - p 2 doi: 10.1097/01.BACK.0000459756.05135.53", false},
+		{"title only", "New evidence in SBU report on vitamin D.", "[New evidence in SBU report on vitamin D]", false},
+		{"retraction notice", "Vitamin D Reduces Falls", "[This retracts the article DOI: 10.2147/TCRM.S43811.].", false},
+		{"retraction title", "Vitamin D Reduces Falls [Retraction]", "The editors retract the article.", false},
+		{"expression of concern", "Vitamin D Reduces Falls [Expression of Concern]", strings.Repeat("Concerns were raised. ", 40), false},
+		{"publisher page", "A", strings.Repeat("Mount Sinai Medical Center. Search for more papers by this author ", 20), false},
+		{"affiliation only", "A", "Womack Army Medical Center, Fort Bragg, NC The corresponding author is Clint J Moore. The authors declare no conflicts of interest.", false},
+
+		{"one sentence", "A", "The combination is more effective than vitamin D alone", true},
+		{"title inside a longer text", "Vitamin D and falls", "Vitamin D and falls: the trial found no effect.", true},
+		{"year inside a sentence", "A", "Trials up to 2013; 12 were pooled. Vitamin D alone did not reduce fractures.", true},
+		{"reference first, results after", "A", "Dawson-Hughes B. N Engl J Med 1997 Sep 4; 337 : 670 –6. Fewer nonvertebral fractures occurred with treatment.", true},
+		{"long abstract ending in a reference", "A", strings.Repeat("Fewer fractures occurred. ", 30) + "BMJ. 2009;338:b2376.", true},
+		{"retracted paper itself", "RETRACTED: Vitamin D and falls", "Falls were reduced in the treated group.", true},
+	}
+	for _, tc := range tests {
+		if got := readableAbstract(tc.title, tc.abstract); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
