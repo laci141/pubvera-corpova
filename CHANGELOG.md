@@ -14,6 +14,7 @@ All notable changes to Corpova are listed here. The format follows
 - Claude Sonnet 5.6 is the default Anthropic model. Opus 5.6 replaces Opus 5.5 in the list.
 - `DEPLOY.md` names the current default model of every provider, and a test keeps it that way.
 - When a search returns more studies than the AI can read, the AI gets the most relevant ones with a readable abstract first and repeated titles last. The page says so.
+- An abstract that holds only a reference, a retraction notice, publisher page text or the title does not count as readable.
 
 ### Fixed
 
