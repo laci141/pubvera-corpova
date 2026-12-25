@@ -2564,7 +2564,8 @@
       });
       const list = Array.isArray(pool) ? pool : [];
       unmatched.forEach(e => {
-        const hit = list.find(p => p && p.work && titleMatches(normTitle(p.work.title), e.key));
+        const works = list.filter(p => p && p.work);
+        const hit = bestMatch(works, p => matchRank(p.work, e));
         if (!hit) {
           rows.push({ title: e.title || '', group: 'excluded', exclusion_reason: e.reason || '', matched: false });
           return;
@@ -2827,15 +2828,16 @@
       }));
     }
 
-    // findAIStance: DOI match first, else the same conservative title match
-    // the Excluded section uses. side ('A'/'B') narrows a compare to one
+    // findAIStance: matchRank decides (DOI first, else the conservative title match
+    // the Excluded section uses). side ('A'/'B') narrows a compare to one
     // claim. When the matches disagree (one study judged differently under
     // the two claims, side unknown) it returns null: no chip beats a guess.
     function findAIStance(w, side) {
       if (!w || !aiStances.length) return null;
-      const doi = normDoi(w.doi).toLowerCase();
-      const key = normTitle(w.title);
-      let hits = aiStances.filter(s => (doi && s.doi === doi) || (key && titleMatches(key, s.key)));
+      const ranks = aiStances.map(s => matchRank(w, s));
+      const top = Math.max(...ranks);
+      if (!top) return null;
+      let hits = aiStances.filter((s, i) => ranks[i] === top);
       if (side) hits = hits.filter(s => !s.claim || s.claim === side);
       if (!hits.length) return null;
       return hits.every(h => h.stance === hits[0].stance) ? hits[0] : null;
@@ -2843,7 +2845,7 @@
 
     function buildExcludedIndex(synthesis) {
       const list = synthesis && Array.isArray(synthesis.excluded_studies) ? synthesis.excluded_studies : [];
-      return list.map(e => ({ key: normTitle(e.title), title: e.title || '', reason: e.reason || '' }));
+      return list.map(e => ({ key: normTitle(e.title), doi: normDoi(e.doi).toLowerCase(), title: e.title || '', reason: e.reason || '' }));
     }
 
     // Lowercase, strip accents, collapse punctuation/whitespace — so titles
@@ -2856,23 +2858,39 @@
         .trim();
     }
 
-    // Conservative match on two normTitle() keys: exact equality, or a shared
-    // prefix of the first ~50 chars but never shorter than 25 — a false
-    // positive (marking a kept study as excluded) is worse than missing a match.
+    // Conservative match on two normTitle() keys: exact equality, or one key is
+    // the cut-off start of the other (at least 25 chars). Two titles that only
+    // share an opening are different studies: "Does vitamin D supplementation
+    // reduce the risk of fractures in ..." and "... of stress fractures in ..."
+    // agree on 50 chars, and the second one was shown with the first one's AI
+    // stance (live export, 2026-12-25).
     function titleMatches(a, b) {
       if (!a || !b) return false;
       if (a === b) return true;
-      const n = Math.min(50, a.length, b.length);
+      const n = Math.min(a.length, b.length);
       return n >= 25 && a.slice(0, n) === b.slice(0, n);
     }
 
-    function findExclusion(cardTitle) {
-      const c = normTitle(cardTitle);
-      if (!c) return null;
-      for (const e of aiExcluded) {
-        if (titleMatches(c, e.key)) return e;
-      }
-      return null;
+    // matchRank says whether work w is the study an AI entry ({ key, doi })
+    // speaks about: 2 = same DOI, 1 = title only, 0 = no. Two different DOIs
+    // are two studies even under one title (ACP Journal Club and BMJ EBM print
+    // the same headline). When only one side has a DOI, the title must be equal.
+    function matchRank(w, e) {
+      const key = normTitle(w.title);
+      const doi = normDoi(w.doi).toLowerCase();
+      const entryDoi = e.doi || '';
+      if (doi && entryDoi) return doi === entryDoi ? 2 : 0;
+      if (doi || entryDoi) return key && key === e.key ? 1 : 0;
+      return titleMatches(key, e.key) ? 1 : 0;
+    }
+
+    // First item with a DOI match, else the first with a title match.
+    function bestMatch(items, rank) {
+      return items.find(i => rank(i) === 2) || items.find(i => rank(i) === 1) || null;
+    }
+
+    function findExclusion(w) {
+      return w ? bestMatch(aiExcluded, e => matchRank(w, e)) : null;
     }
 
     // Render one study as a card: bold title, meta chips, optional DOI link.
@@ -2951,7 +2969,7 @@
         let excludedCount = 0;
         if (Array.isArray(arr)) {
           for (const w of arr) {
-            const ex = findExclusion(w.title);
+            const ex = findExclusion(w);
             if (ex && excludedSink) {
               excludedSink.push({ work: w, ex });
               excludedCount++;

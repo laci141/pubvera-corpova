@@ -37,7 +37,7 @@ function extractFunction(name) {
 }
 
 const names = ["normTitle", "titleMatches", "normDoi", "cleanTitle", "splitClaimLabel", "studyRow",
-  "buildStanceIndex", "findAIStance", "renderStudyCard"];
+  "matchRank", "buildStanceIndex", "findAIStance", "renderStudyCard"];
 const srcs = [];
 for (const n of names) {
   const s = extractFunction(n);
@@ -76,6 +76,24 @@ const byTitle = ctx.findAIStance({ title: "Impact of inspiratory muscle training
 check("b  title match when no DOI", byTitle && byTitle.stance === "supports", byTitle);
 check("b  no match -> null", ctx.findAIStance({ title: "Totally unrelated work about something else", doi: "10.0/none" }, "") === null);
 check("b  empty index -> null", (() => { const keep = ctx.aiStances; ctx.aiStances = []; const r = ctx.findAIStance(chen, ""); ctx.aiStances = keep; return r === null; })());
+
+// b2: never lend one study's stance to another (live export 2026-12-25)
+{
+  const keep = ctx.aiStances;
+  const osteo = "Does vitamin D supplementation reduce the risk of fractures in postmenopausal women with osteoporosis?";
+  const stress = "Does vitamin D supplementation reduce the risk of stress fractures in those with high levels of physical activity?";
+  useIndex([{ title: osteo, doi: "10.1097/01.ebp.0000541230.07183.c7", stance: "refutes", reason: "r" }]);
+  check("b2 other DOI, same 50-char opening -> null", ctx.findAIStance({ title: stress, doi: "10.1097/ebp.0000000000001611" }, "") === null);
+  check("b2 other DOI, same title -> null", ctx.findAIStance({ title: osteo, doi: "10.1/other" }, "") === null);
+  check("b2 work without DOI, equal title -> match", (ctx.findAIStance({ title: osteo }, "") || {}).stance === "refutes");
+  useIndex([{ title: osteo, stance: "refutes", reason: "r" }]);
+  check("b2 no DOIs, only the opening shared -> null", ctx.findAIStance({ title: stress }, "") === null);
+  check("b2 no DOIs, cut-off title -> match", (ctx.findAIStance({ title: osteo.slice(0, 60) }, "") || {}).stance === "refutes");
+  check("b2 only one DOI, cut-off title -> null", ctx.findAIStance({ title: osteo.slice(0, 60), doi: "10.1/x" }, "") === null);
+  useIndex([{ title: osteo, stance: "supports" }, { title: osteo, doi: "10.1/x", stance: "refutes" }]);
+  check("b2 DOI match beats a title match", (ctx.findAIStance({ title: osteo, doi: "10.1/x" }, "") || {}).stance === "refutes");
+  ctx.aiStances = keep;
+}
 
 // c
 const shared = { title: "Shared study title used under both claims", doi: "10.9/shared" };

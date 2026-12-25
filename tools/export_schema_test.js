@@ -48,7 +48,7 @@ function check(label, ok, detail) {
 }
 
 // Present before and after the change: a missing one means the scan broke.
-const required = ["cleanTitle", "studyRow", "keptRows", "normTitle", "titleMatches", "excludedRows",
+const required = ["cleanTitle", "studyRow", "keptRows", "normTitle", "titleMatches", "matchRank", "bestMatch", "excludedRows",
   "comparePool", "renderAllStudiesSection", "plural", "keyWords", "asciiSlug", "hash3", "uniqueKey",
   "bibEsc", "queryFor", "analysisBibTeX", "fx", "boolCell", "toCSV", "normDoi", "bibKey", "findAIStance"];
 // Added by the change: missing ones are reported as FAIL checks (RED), not a crash.

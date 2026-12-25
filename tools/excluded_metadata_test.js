@@ -43,9 +43,9 @@ function check(label, ok, detail) {
 }
 
 // Present before and after the change: a missing one means the scan broke.
-const required = ["cleanTitle", "splitClaimLabel", "studyRow", "normTitle", "findExclusion", "excludedRows"];
+const required = ["cleanTitle", "splitClaimLabel", "studyRow", "normTitle", "normDoi", "findExclusion", "excludedRows", "buildExcludedIndex"];
 // Added by the change: missing ones are reported as FAIL checks (RED), not a crash.
-const added = ["titleMatches", "comparePool"];
+const added = ["titleMatches", "comparePool", "matchRank", "bestMatch"];
 const srcs = [];
 for (const name of required) {
   const s = extractFunction(name);
@@ -76,7 +76,7 @@ if (typeof excludedRows !== "function" || typeof findExclusion !== "function") {
 }
 
 const plain = o => JSON.parse(JSON.stringify(o));
-const entry = (title, reason) => ({ key: normTitle(title), title, reason });
+const entry = (title, reason, doi) => ({ key: normTitle(title), doi: doi || "", title, reason });
 const T1 = "Administration of Intravenous Amino Acids and Postoperative Hypothermia";
 const W1 = { title: T1, authors: ["Smith, A.", "Doe, B."], year: 2020, doi: "10.5152/tjar.2020.29", journal: "TJAR" };
 const T2 = "Phytotherapy of acute upper respiratory tract infections in children";
@@ -158,16 +158,32 @@ try {
     const e1 = entry(long, "a");
     const e2 = entry("short twenty char ttl", "b");
     ctx.aiExcluded = [e1, e2];
-    check("9a exact title -> entry", findExclusion(long) === e1);
-    check("9b 25+ prefix title (30-char truncation) -> entry", findExclusion(long.slice(0, 30)) === e1);
-    check("9c 20-char prefix -> null", findExclusion("randomized controlled trial of something else") === null &&
-      findExclusion(long.slice(0, 20)) === null);
-    check("9d empty title -> null", findExclusion("") === null);
+    check("9a exact title -> entry", findExclusion({ title: long }) === e1);
+    check("9b 25+ prefix title (30-char truncation) -> entry", findExclusion({ title: long.slice(0, 30) }) === e1);
+    check("9c 20-char prefix -> null", findExclusion({ title: "randomized controlled trial of something else" }) === null &&
+      findExclusion({ title: long.slice(0, 20) }) === null);
+    check("9d empty title -> null", findExclusion({ title: "" }) === null && findExclusion(null) === null);
     ctx.aiExcluded = [];
+  }
+
+  // 11 one headline, two journals: the DOI decides (live export 2026-12-25)
+  {
+    const t = "Calcium and vitamin D reduced nonvertebral fractures and bone loss";
+    const acp = { title: t, doi: "10.7326/acpjc-1998-128-2-047" }, ebm = { title: t, doi: "10.1136/ebm.1998.3.57" };
+    const pool = [{ work: { title: t } }, { work: acp }, { work: ebm }];
+    const got = plain(excludedRows([], [entry(t, "a", acp.doi), entry(t, "b", ebm.doi)], pool)).map(r => r.doi);
+    check("11a each excluded entry exports its own DOI", JSON.stringify(got) === JSON.stringify([acp.doi, ebm.doi]), got);
+    ctx.aiExcluded = [entry(t, "a", acp.doi)];
+    check("11b same title, other DOI -> not excluded", findExclusion(ebm) === null);
+    check("11c same DOI, other title -> excluded", findExclusion({ title: "x", doi: "https://doi.org/" + acp.doi.toUpperCase() }) === ctx.aiExcluded[0]);
+    ctx.aiExcluded = [];
+    const idx = vm.runInContext("buildExcludedIndex", ctx)({ excluded_studies: [{ title: t, doi: "https://doi.org/10.1136/EBM.1998.3.57" }] });
+    check("11d buildExcludedIndex keeps the normalized DOI", idx[0].doi === ebm.doi, idx);
   }
 
   // 10 call sites hand the pool through
   {
+    check("10d the study columns pass the whole work", /findExclusion\(w\);/.test(html));
     const res = extractFunction("renderExcludedSection") || "";
     check("10a renderExcludedSection passes pool to excludedRows", /excludedRows\(items, unmatched, pool\)/.test(res));
     check("10b consensus passes result.all_studies as pool", /renderExcludedSection\(sink, 'consensus_excluded', '[^']+',\s*[^)]*result\.all_studies/.test(html));
