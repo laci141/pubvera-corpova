@@ -2999,8 +2999,8 @@
     // own view provider (a meta-row without a filter is skipped — see
     // bindExportViews); rows are .study-card so scopeItems pairs them by
     // render order. Collapsed by default, like the Excluded section.
-    // The AI relevance filter never sees more than the top-ranked subset of
-    // the corpus, no matter how many studies were retrieved. Measured: on runs
+    // The AI relevance filter never sees more than a subset of the corpus
+    // (pickStudiesForLLM in providers.go: readable abstracts first), no matter how many studies were retrieved. Measured: on runs
     // of 139 and 161 studies the AI excluded 3 each — about 2% — while on runs
     // of 6 to 12 studies it excluded 50-78%. The filter did not become lenient;
     // it simply never saw the rest. Without this note the "N excluded by the AI
@@ -3020,7 +3020,7 @@
         total = Number(scope.available) || 0;
       }
       if (total <= reviewed) return '';
-      return `<div class="ai-scope-note">⚠️ The AI synthesis assessed ${num(reviewed)} of ${num(total)} scored studies (the top-ranked subset). Studies ranked below ${num(reviewed)} were neither included nor excluded by the AI filter — they were never reviewed.</div>`;
+      return `<div class="ai-scope-note">⚠️ The AI synthesis assessed ${num(reviewed)} of ${num(total)} scored studies: the most relevant ones with a readable abstract first, repeated titles last. The other ${num(total - reviewed)} were neither included nor excluded by the AI filter — they were never reviewed.</div>`;
     }
 
     // Compare: one note per claim, from llm_scope.claim_a / claim_b. No scope,
@@ -3029,7 +3029,7 @@
       const available = Number(claimScope && claimScope.available) || 0;
       const reviewed = Number(claimScope && claimScope.reviewed) || 0;
       if (!(available > reviewed)) return '';
-      return `<div class="ai-scope-note">⚠️ ${esc(label)}: the AI synthesis assessed ${num(reviewed)} of ${num(available)} scored studies (the top-ranked subset). Studies ranked below ${num(reviewed)} were never reviewed.</div>`;
+      return `<div class="ai-scope-note">⚠️ ${esc(label)}: the AI synthesis assessed ${num(reviewed)} of ${num(available)} scored studies: the most relevant ones with a readable abstract first, repeated titles last. The other ${num(available - reviewed)} were never reviewed.</div>`;
     }
 
     // `labels`, when given, is a parallel array of claim labels the same length
@@ -3387,7 +3387,7 @@
     // Limit slider: two live numbers and a zone panel.
     //
     // Why two numbers instead of one: the heuristic scores every retrieved
-    // study, but the LLM only ever sees the top AI_REVIEW_CAP of them. Showing
+    // study, but the LLM only ever sees AI_REVIEW_CAP of them. Showing
     // a single figure hid that split, so the "N excluded by the AI filter"
     // line read as if the whole corpus had been reviewed. Now the user sees
     // the gap while choosing, not afterwards from a warning banner.
@@ -3422,13 +3422,13 @@
       if (v <= 50) return {
         zone: '',
         head: v + ' · Wider net',
-        body: 'Retrieves and scores ' + v + ' studies — more than the AI reads. The algorithmic score broadens while the AI still judges only the top ' + AI_REVIEW_CAP + ', the strongest slice. Comparable tools sit in this range: Consensus Meter reads the top 20, Elicit reports up to 80. Retrieval cost grows with size; the AI\'s reading window does not.',
+        body: 'Retrieves and scores ' + v + ' studies — more than the AI reads. The algorithmic score broadens while the AI still reads only ' + AI_REVIEW_CAP + ' of them: studies with a readable abstract first, repeated titles last. Comparable tools sit in this range: Consensus Meter reads the top 20, Elicit reports up to 80. Retrieval cost grows with size; the AI\'s reading window does not.',
         warn: ''
       };
       return {
         zone: 'zone-broad',
         head: v + ' · Broad survey',
-        body: 'Retrieves ' + v + ' studies, but the AI still reads only the top ' + AI_REVIEW_CAP + '. Good for spotting off-topic contamination in the full list.',
+        body: 'Retrieves ' + v + ' studies, but the AI still reads only ' + AI_REVIEW_CAP + ' of them. Good for spotting off-topic contamination in the full list.',
         warn: '⚠️ On large sets the safety warnings often stay silent even when the corpus contains unrelated work — read the full study list, don\'t trust the headline verdict alone.'
       };
     }

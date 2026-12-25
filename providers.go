@@ -278,8 +278,8 @@ type llmSynthesis struct {
 const maxCLIJSONForPrompt = 56 * 1024
 
 // maxStudiesForLLM caps how many all_studies entries the LLM sees — bump this
-// one line to widen the LLM's view. The list is relevance-ordered, so the trim
-// keeps the most relevant studies; with ≤1500-char abstracts, 25 entries stay
+// one line to widen the LLM's view. pickStudiesForLLM chooses which entries
+// they are; with ≤1500-char abstracts, 25 entries stay
 // comfortably inside maxCLIJSONForPrompt. Without the trim, the naive byte cap
 // cut the all_studies array mid-JSON (it is the LAST field of the CLI output),
 // silently dropping exactly the data the LLM needs most while keeping the
@@ -324,6 +324,71 @@ func compactForLLM(raw []byte) []byte {
 	return out
 }
 
+// pickStudiesForLLM chooses the max entries of a longer study list that the LLM
+// reads. Taking the first max wasted places: on "vitamin D reduces fractures"
+// (live 2026-12-25, 60 studies) 15 of the first 25 had no abstract or only a
+// source citation, while the WHI trial and three Cochrane reviews ranked 40 to
+// 59 were never read. The places go, in search-relevance order, to
+//  1. studies with a readable abstract,
+//  2. studies without one,
+//  3. repeats of a title already taken (the same work in a second journal, or
+//     an older version of the same review).
+//
+// The picked entries keep their original order, so the list the LLM gets is
+// still ordered by relevance. Nothing is dropped from what the client receives.
+func pickStudiesForLLM(list []json.RawMessage, max int) []json.RawMessage {
+	if len(list) <= max {
+		return list
+	}
+	readable, bare, repeats := []int{}, []int{}, []int{}
+	titles := make([]string, len(list))
+	hasAbstract := make([]bool, len(list))
+	for i, raw := range list {
+		var s struct {
+			Title    string `json:"title"`
+			Abstract string `json:"abstract"`
+		}
+		_ = json.Unmarshal(raw, &s) // an odd entry counts as one without abstract
+		// Spaces go too: "Metaanalysis" and "Meta-analysis" are one title.
+		titles[i] = strings.ReplaceAll(normStanceTitle(s.Title), " ", "")
+		hasAbstract[i] = readableAbstract(s.Abstract)
+	}
+	seen := map[string]bool{}
+	// Readable entries first, so the copy that carries the abstract is the one
+	// that keeps the title's place.
+	for _, want := range []bool{true, false} {
+		for i := range list {
+			if hasAbstract[i] != want {
+				continue
+			}
+			switch {
+			case titles[i] != "" && seen[titles[i]]:
+				repeats = append(repeats, i)
+				continue
+			case want:
+				readable = append(readable, i)
+			default:
+				bare = append(bare, i)
+			}
+			seen[titles[i]] = true
+		}
+	}
+	idx := append(append(readable, bare...), repeats...)[:max]
+	sort.Ints(idx)
+	out := make([]json.RawMessage, 0, max)
+	for _, i := range idx {
+		out = append(out, list[i])
+	}
+	return out
+}
+
+// readableAbstract reports whether an abstract says anything about a study.
+// ACP Journal Club records carry "Source Citation <reference>" in its place.
+func readableAbstract(a string) bool {
+	a = strings.ToLower(strings.TrimSpace(a))
+	return a != "" && !strings.HasPrefix(a, "source citation")
+}
+
 // compactStudyObject applies the all_studies trim (to maxStudies entries) +
 // top-list removal to one object and recurses into compare's claim_a/claim_b
 // sub-objects with the same cap. Returns true when anything changed.
@@ -333,7 +398,7 @@ func compactStudyObject(obj map[string]json.RawMessage, maxStudies int) bool {
 		var list []json.RawMessage
 		if err := json.Unmarshal(rawList, &list); err == nil {
 			if len(list) > maxStudies {
-				if trimmed, err := json.Marshal(list[:maxStudies]); err == nil {
+				if trimmed, err := json.Marshal(pickStudiesForLLM(list, maxStudies)); err == nil {
 					obj["all_studies"] = trimmed
 				}
 			}
@@ -470,7 +535,7 @@ func synthesisPrompt(endpoint string, claims []string, cliJSON []byte) string {
 	if truncated {
 		b.WriteString("\n[NOTE: tool output was truncated; some studies may not be shown.]")
 	}
-	b.WriteString("\n\nIMPORTANT — the tool matched studies by keyword and did NOT verify that each study is actually about the claim. When an \"all_studies\" array is present, it is the complete analyzed study list: ordered by search relevance (NOT by citation count), capped to the most relevant entries, each with an \"abstract\" field when the source provides one. Before forming a verdict, act as a strict filter:\n" +
+	b.WriteString("\n\nIMPORTANT — the tool matched studies by keyword and did NOT verify that each study is actually about the claim. When an \"all_studies\" array is present, it is the complete analyzed study list: ordered by search relevance (NOT by citation count), capped to the most relevant entries (those with an abstract first), each with an \"abstract\" field when the source provides one. Before forming a verdict, act as a strict filter:\n" +
 		"1. Examine each study by its abstract when present — judge relevance and study design from the abstract's content, not from the title alone (title only when the abstract is empty).\n" +
 		"2. EXCLUDE a study when it is clearly off-topic (not about the claim's specific subject and outcome), when it studies a different substance, or when its design cannot support the claim about humans (e.g. animal-only or in-vitro/cell-culture studies used to assert a human body-weight or clinical effect).\n" +
 		"3. The \"design\" field is a MACHINE-ASSIGNED label and is NOT authoritative. When the study's own title or abstract names a different design (e.g. the title contains \"case control\", \"cohort\", \"cross-sectional\", \"survey\", \"case series\", or \"observational\"), the title and abstract WIN over the \"design\" field. A study nested inside a randomized trial is not itself an RCT unless the abstract says the reported comparison was randomized. Never state or imply a study's design in reasoning or key_evidence unless the abstract or title supports that word.\n" +
