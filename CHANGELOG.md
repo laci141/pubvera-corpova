@@ -17,6 +17,7 @@ All notable changes to Corpova are listed here. The format follows
 ### Fixed
 
 - Claude 5.6 requests leave out `temperature`, which these models refuse with HTTP 400.
+- A study no longer shows the AI stance of another study with a similar title, and the excluded list no longer repeats one study in place of another. Studies are matched by DOI first.
 
 ## 2026-12-23
 
