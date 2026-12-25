@@ -3,18 +3,30 @@
 All notable changes to Corpova are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-12-25
+
+### Added
+
+- Gemini Helium can be selected. Gemini 4 Hydrogen stays the default, because Helium answered only 1 of 10 test requests.
+
+### Changed
+
+- Claude Sonnet 5.6 is the default Anthropic model. Opus 5.6 replaces Opus 5.5 in the list.
+- `DEPLOY.md` names the current default model of every provider, and a test keeps it that way.
+
+### Fixed
+
+- Claude 5.6 requests leave out `temperature`, which these models refuse with HTTP 400.
+
 ## 2026-12-23
 
 ### Changed
 
 - The scientific-consensus CLI is built from upstream commit dfbdc48, which updates golang.org/x/net to v0.64.0.
-- Claude Sonnet 5.6 and Gemini Helium are the default models of their providers. Opus 5.6 replaces Opus 5.5 in the list.
-- `DEPLOY.md` names the current default model of every provider, and a test keeps it that way.
 
 ### Fixed
 
 - The CLI gets the path of its config file again, so OpenAlex requests use the configured key instead of the shared anonymous quota.
-- Claude 5.6 requests leave out `temperature`, which these models refuse with HTTP 400.
 
 ## 2026-12-22
 

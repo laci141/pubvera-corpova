@@ -227,11 +227,12 @@ func TestSynthesisPromptUsesCompactedJSON(t *testing.T) {
 // 2026-11-24 (Laci's decision): gemini-4-hydrogen answered 10 of 10 minimal
 // requests and judged the IMT/COPD study stances right, while flash-lite made
 // two stance errors, so hydrogen is now the default and listed first.
-// 2026-12-23 (Laci's decision): gemini-helium, Google's replacement for
-// hydrogen at the same price, is the default. It is not measured here yet.
+// 2026-12-25 (Laci's decision): hydrogen stays the default. In one interleaved
+// run hydrogen answered 2 of 5, gemini-3.8-flash 0 of 5 and gemini-helium 0 of
+// 5 (1 of 5 earlier that morning); the misses were HTTP 503 or no response.
 // Re-measure before changing it.
 func TestGeminiDefaultModelIsTheMeasuredWorkingOne(t *testing.T) {
-	const want = "gemini-helium"
+	const want = "gemini-4-hydrogen"
 	if got := providers["gemini"].DefaultModel; got != want {
 		t.Errorf("providers[gemini].DefaultModel = %q, want %q", got, want)
 	}

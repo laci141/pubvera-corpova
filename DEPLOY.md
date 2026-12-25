@@ -117,7 +117,7 @@ unticked or "Clear key" is pressed.
 |---|---|---|---|
 | `anthropic` | api.anthropic.com/v1 (native Messages API) | claude-sonnet-5-6 | console.anthropic.com |
 | `openai` | api.openai.com/v1 | gpt-6.2-sol | platform.openai.com |
-| `gemini` | generativelanguage.googleapis.com/v1beta/openai | gemini-helium | aistudio.google.com/apikey |
+| `gemini` | generativelanguage.googleapis.com/v1beta/openai | gemini-4-hydrogen | aistudio.google.com/apikey |
 | `groq` | api.groq.com/openai/v1 | llama-3.3-70b-versatile | console.groq.com |
 | `mistral` | api.mistral.ai/v1 | mistral-small-latest | console.mistral.ai |
 | `deepseek` | api.deepseek.com | deepseek-flash | platform.deepseek.com |

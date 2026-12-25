@@ -1523,7 +1523,7 @@
     const providerDefaults = {
       anthropic: 'claude-sonnet-5-6',
       openai: 'gpt-6.2-sol',
-      gemini: 'gemini-helium',
+      gemini: 'gemini-4-hydrogen',
       groq: 'llama-3.3-70b-versatile',
       mistral: 'mistral-small-latest',
       deepseek: 'deepseek-flash',
@@ -1545,9 +1545,9 @@
     // A provider absent from this map falls back to its single default above.
     const providerModelChoices = {
       anthropic: [
-        { id: 'claude-sonnet-5-6', note: 'new 2026-12-21; same price as 5.5; not measured yet' },
+        { id: 'claude-sonnet-5-6', note: 'answered 3 of 3 (measured 2026-12-25); study stances not measured' },
         { id: 'claude-haiku-5-5', note: 'cheaper; 6 of 8, merged two titles (measured 2026-11-24)' },
-        { id: 'claude-opus-5-6', note: 'new 2026-12-21; highest cost; not measured yet' }
+        { id: 'claude-opus-5-6', note: 'highest cost; answered 1 of 1 (measured 2026-12-25); study stances not measured' }
       ],
       openai: [
         { id: 'gpt-6.2-sol', note: '8 of 8 study stances right (measured 2026-11-24)' },
@@ -1566,18 +1566,20 @@
       // 3.5-flash-lite answered 6 of 8, 3.8-flash 2 of 8, 3.6-flash 1 of 3,
       // 3.5-flash 0 of 3, gemini-4-hydrogen 0 of 15; every miss was HTTP 503
       // "high demand". Re-measured 2026-11-24 (10 minimal requests,
-      // reasoning_effort "low"): gemini-4-hydrogen answered 10 of 10. On
-      // 2026-12-23 gemini-helium, its replacement at the same price, took its
-      // place as the default without a measurement of our own yet.
+      // reasoning_effort "low"): gemini-4-hydrogen answered 10 of 10.
+      // Re-measured 2026-12-25, interleaved: hydrogen 2 of 5, 3.8-flash 0 of 5,
+      // gemini-helium 0 of 5 (1 of 5 earlier that morning); the misses were
+      // HTTP 503 or no response. So hydrogen stays the default.
       // 3.5-flash and 3.7-flash are deprecated and rerouted by Google, so they
       // are no longer offered. A note that contradicts the
       // measurement is worse than no note. RE-MEASURE before reordering: this
       // is one provider's capacity on one day, and restored throughput would
       // make these lines stale rather than wrong.
       gemini: [
-        { id: 'gemini-helium', note: 'new 2026-12-18; same price as Hydrogen; not measured yet' },
+        { id: 'gemini-4-hydrogen', note: 'study stances right (measured 2026-11-24); answered 2 of 5 (measured 2026-12-25)' },
         { id: 'gemini-3.5-flash-lite', note: 'answered 6 of 8 (11-23); 2 stance errors (measured 2026-11-24)' },
-        { id: 'gemini-3.8-flash', note: 'often overloaded: 2 of 8 (measured 2026-11-23)' },
+        { id: 'gemini-helium', note: 'often overloaded: 1 of 10 (measured 2026-12-25)' },
+        { id: 'gemini-3.8-flash', note: 'often overloaded: 0 of 5 (measured 2026-12-25)' },
         { id: 'gemini-3.6-flash', note: 'often overloaded: 1 of 3 (measured 2026-11-23)' }
       ]
     };
