@@ -3,6 +3,12 @@
 All notable changes to Corpova are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-12-27
+
+### Changed
+
+- The bundled search tool is updated: it reads a study's stance from its reported conclusions and results, and keeps the conclusion when a long abstract is shortened.
+
 ## 2026-12-25
 
 ### Added
