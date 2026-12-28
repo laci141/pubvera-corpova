@@ -43,7 +43,7 @@ function check(label, ok, detail) {
 }
 
 // Present before and after the change: a missing one means the scan broke.
-const required = ["cleanTitle", "splitClaimLabel", "studyRow", "normTitle", "normDoi", "findExclusion", "excludedRows", "buildExcludedIndex"];
+const required = ["cleanTitle", "splitClaimLabel", "isUnscored", "studyRow", "normTitle", "normDoi", "findExclusion", "excludedRows", "buildExcludedIndex"];
 // Added by the change: missing ones are reported as FAIL checks (RED), not a crash.
 const added = ["titleMatches", "comparePool", "matchRank", "bestMatch"];
 const srcs = [];

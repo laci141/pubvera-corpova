@@ -36,7 +36,7 @@ function extractFunction(name) {
   return null;
 }
 
-const names = ["normTitle", "titleMatches", "normDoi", "cleanTitle", "splitClaimLabel", "studyRow",
+const names = ["normTitle", "titleMatches", "normDoi", "cleanTitle", "splitClaimLabel", "isUnscored", "studyRow",
   "matchRank", "buildStanceIndex", "findAIStance", "renderStudyCard"];
 const srcs = [];
 for (const n of names) {

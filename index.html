@@ -370,6 +370,19 @@
       margin-top: 0.5rem;
     }
     .study-card.is-retracted { border-color: rgba(239, 68, 68, 0.35); }
+    /* Notices and replies: not studies, but nothing is wrong with them either,
+       so they get a neutral colour, never the red or amber of a retraction. */
+    .study-chip.notice-chip {
+      color: #bfdbfe;
+      border-color: rgba(96, 165, 250, 0.5);
+      background: rgba(96, 165, 250, 0.1);
+      font-weight: 600;
+    }
+    .notice-note {
+      font-size: 0.8rem;
+      color: #bfdbfe;
+      margin-top: 0.5rem;
+    }
     .ai-scope-note {
       font-size: 0.85rem;
       color: #fcd34d;
@@ -2306,7 +2319,13 @@
           ? 'RETRACTED: this paper has been retracted, excluded from the Corpova score'
           : retr === 'retracted-flagged'
             ? 'Flagged as retracted in the source index, not confirmed from the title, excluded from the Corpova score. May be a correction rather than a retraction, verify before citing'
-            : '';
+            : retr === 'retracted-twin'
+              ? 'Same title and year as a work marked retracted in this result, excluded from the Corpova score, verify before citing'
+              : r.notice === 'editorial-notice'
+                ? 'Notice about another paper (retraction, concern or correction), not a study, excluded from the Corpova score'
+                : r.notice === 'reader-reply'
+                  ? 'Letter or reply about another paper, not a study, excluded from the Corpova score'
+                  : '';
         lines.push('  note    = {Exported from Corpova; metadata via OpenAlex (CC0)'
           + (retrNote ? '. ' + retrNote : '')
           + (reason ? '. Exclusion reason: ' + reason : '') + '}');
@@ -2486,6 +2505,13 @@
         .replace(/\s+/g, ' ')
         .trim();
     }
+    // The CLI lists works it kept out of the score (retracted papers, notices
+    // and replies) with their reason and without a stance. They were never
+    // assessed, so their zero stance_confidence is not a measurement.
+    function isUnscored(w) {
+      return !!(w && (w.retraction || w.notice));
+    }
+
     // Flatten one CLI study object into an export row. group records which
     // column the study was rendered in; claim is set on compare exports only.
     function studyRow(w, group, claim) {
@@ -2508,7 +2534,8 @@
         design: w.design || '', stance: w.stance || '',
         // Rounded like fx() on screen (2 decimals) so the file does not carry
         // float noise such as 0.8999999999999999; non-numbers pass through.
-        stance_confidence: Number.isFinite(w.stance_confidence) ? Number(w.stance_confidence.toFixed(2))
+        // Empty for an unscored work: absent must not read as 0.
+        stance_confidence: isUnscored(w) ? '' : Number.isFinite(w.stance_confidence) ? Number(w.stance_confidence.toFixed(2))
           : (w.stance_confidence != null ? w.stance_confidence : ''),
         // The AI's own per-study stance and its short reason, next to the
         // heuristic one. Empty strings (never undefined) when the AI did not
@@ -2518,6 +2545,7 @@
         // Empty string, not undefined: a missing column in one row would shift
         // the CSV header alignment for every other row.
         retraction: w.retraction || '',
+        notice: w.notice || '',
         doi: w.doi || '',
         // The CLI caps abstracts at 1500 runes and sets abstract_truncated when
         // it cut one. Strict === true: older CLI builds omit the field.
@@ -2913,12 +2941,21 @@
         chips += `<span class="study-chip retracted-chip">⚠️ Retracted</span>`;
       else if (retr === 'retracted-flagged')
         chips += `<span class="study-chip retracted-chip retracted-flagged">⚠️ Retracted?</span>`;
+      else if (retr === 'retracted-twin')
+        chips += `<span class="study-chip retracted-chip retracted-flagged">⚠️ Copy of a retracted paper</span>`;
+      // A notice or a reply is about another paper and reports no study. The
+      // CLI keeps it out of the score and lists it with this reason.
+      const notice = String(w.notice || '');
+      if (notice === 'editorial-notice')
+        chips += `<span class="study-chip notice-chip">📄 Notice, not a study</span>`;
+      else if (notice === 'reader-reply')
+        chips += `<span class="study-chip notice-chip">💬 Reply, not a study</span>`;
       if (ex) chips += `<span class="study-chip ai-excluded-chip">🚫 AI filter</span>`;
       if (w.year) chips += `<span class="study-chip">${esc(w.year)}</span>`;
       chips += `<span class="study-chip">${num(w.cited_by_count)} citations</span>`;
       if (w.design) chips += `<span class="study-chip">${esc(w.design)}</span>`;
       if (stance) chips += `<span class="study-chip ${stanceClass}">${esc(stance)}</span>`;
-      if (w.stance_confidence != null) chips += `<span class="study-chip">confidence ${fx(w.stance_confidence)}</span>`;
+      if (w.stance_confidence != null && !isUnscored(w)) chips += `<span class="study-chip">confidence ${fx(w.stance_confidence)}</span>`;
       // ai: the AI's own stance for this study (findAIStance), passed in by
       // the caller so this function stays pure. Never on an excluded card.
       const aiStance = !ex && ai ? String(ai.stance || '') : '';
@@ -2944,6 +2981,13 @@
         ? `<div class="retracted-note">⚠️ This paper has been retracted — excluded from the score, shown for transparency.</div>`
         : retr === 'retracted-flagged'
           ? `<div class="retracted-note">⚠️ Flagged as retracted in the source index, not confirmed from the title — excluded from the score. May be a correction rather than a retraction; verify before citing.</div>`
+          : retr === 'retracted-twin'
+            ? `<div class="retracted-note">⚠️ Same title and year as a work marked retracted in this result — excluded from the score. Verify before citing.</div>`
+            : '';
+      const noticeNote = notice === 'editorial-notice'
+        ? `<div class="notice-note">This is a notice about another paper (retraction, concern or correction) — excluded from the score, shown for transparency.</div>`
+        : notice === 'reader-reply'
+          ? `<div class="notice-note">This is a letter or reply about another paper — excluded from the score, shown for transparency.</div>`
           : '';
       const link = w.doi
         ? `<a class="study-link" href="https://doi.org/${esc(encodeURI(String(w.doi)))}" target="_blank" rel="noopener noreferrer">View source ↗</a>`
@@ -2953,6 +2997,7 @@
           <div class="study-title">${esc(w.title)}</div>
           <div class="study-meta">${chips}</div>
           ${retrNote}
+          ${noticeNote}
           ${aiReason}
           ${reason}
           ${link}
@@ -3032,6 +3077,12 @@
       return `<div class="ai-scope-note">⚠️ ${esc(label)}: the AI synthesis assessed ${num(reviewed)} of ${num(available)} scored studies: the most relevant ones with a readable abstract first, repeated titles last. The other ${num(available - reviewed)} were never reviewed.</div>`;
     }
 
+    // Works the engine kept out of the score, for the study-count line.
+    function excludedCounts(x) {
+      return (x.retracted_excluded ? ` &nbsp;·&nbsp; <strong>Retracted (excluded):</strong> ${num(x.retracted_excluded)}` : '') +
+        (x.notices_excluded ? ` &nbsp;·&nbsp; <strong>Notices and replies (excluded):</strong> ${num(x.notices_excluded)}` : '');
+    }
+
     // `labels`, when given, is a parallel array of claim labels the same length
     // as `all` (compare renders both claims through ONE call — calling this
     // twice with a shared key would overwrite the first claim's rows). With
@@ -3050,8 +3101,10 @@
             works.filter((w, i) => tags[i] === label).map(w => renderStudyCard(w, null, findAIStance(w, splitClaimLabel(label).side))).join('')
           ).join('')
         : works.map(w => renderStudyCard(w, null, findAIStance(w, ''))).join('');
-      const body = metaRow(plural(works.length, 'analyzed study', 'analyzed studies') +
-          ' · the full list the score was computed from', key, filename) +
+      const unscored = works.filter(isUnscored).length;
+      const body = metaRow(unscored
+          ? plural(works.length, 'work', 'works') + ` found · the score uses ${num(works.length - unscored)}, ${num(unscored)} left out with the reason on the card`
+          : plural(works.length, 'analyzed study', 'analyzed studies') + ' · the full list the score was computed from', key, filename) +
         cards;
       return `
         <details class="all-studies-section">
@@ -3193,8 +3246,7 @@
                  guarded ? '— guarded: too few relevant studies' : '— unverified: no AI filtering')}</p>
             <p><strong>Apex Design:</strong> ${esc(result.apex_design)}</p>
             <p><strong>Studies Analyzed:</strong> ${num(result.study_count)}${
-                 result.relevant_count == null ? '' : ` &nbsp;·&nbsp; <strong>Relevant:</strong> ${num(result.relevant_count)}`}${
-                 result.retracted_excluded ? ` &nbsp;·&nbsp; <strong>Retracted (excluded):</strong> ${num(result.retracted_excluded)}` : ''}</p>
+                 result.relevant_count == null ? '' : ` &nbsp;·&nbsp; <strong>Relevant:</strong> ${num(result.relevant_count)}`}${excludedCounts(result)}</p>
             ${aiScopeNote(result, stanceSource, data && data.llm_scope)}
             <p><strong>Supporting / Refuting / Mixed / Inconclusive:</strong>
                ${num(result.supporting)} / ${num(result.refuting)} / ${num(result.mixed)} / ${num(result.inconclusive)}</p>
@@ -3281,7 +3333,7 @@
             <p><strong>Score:</strong> ${fx(x.consensus_score)} |
                <strong>Confidence:</strong> ${fx(x.confidence)} |
                <strong>Strength:</strong> ${esc(x.evidence_strength)} |
-               <strong>Studies:</strong> ${num(x.study_count)}</p>
+               <strong>Studies:</strong> ${num(x.study_count)}${excludedCounts(x)}</p>
             ${scopeNote}
             <p><strong>Apex Design:</strong> ${esc(x.apex_design)} &nbsp;·&nbsp; <strong>Method:</strong> ${esc(x.stance_method)}</p>
             ${heuristicScoreNote()}
