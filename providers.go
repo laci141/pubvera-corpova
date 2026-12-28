@@ -414,7 +414,26 @@ func readableAbstract(title, abstract string) bool {
 	return !referenceTail.MatchString(a) && !strings.Contains(a, "the corresponding author is")
 }
 
-// compactStudyObject applies the all_studies trim (to maxStudies entries) +
+// scoredStudies returns the entries that took part in the score. The CLI also
+// lists the works it kept out (retracted papers, and notices or replies about
+// another paper) so the reader can see them, but they are not evidence and must
+// not take one of the LLM's places. An entry that does not parse is kept.
+func scoredStudies(list []json.RawMessage) []json.RawMessage {
+	out := make([]json.RawMessage, 0, len(list))
+	for _, raw := range list {
+		var s struct {
+			Retraction string `json:"retraction"`
+			Notice     string `json:"notice"`
+		}
+		_ = json.Unmarshal(raw, &s)
+		if s.Retraction == "" && s.Notice == "" {
+			out = append(out, raw)
+		}
+	}
+	return out
+}
+
+// compactStudyObject drops unscored works and applies the all_studies trim (to maxStudies entries) +
 // top-list removal to one object and recurses into compare's claim_a/claim_b
 // sub-objects with the same cap. Returns true when anything changed.
 func compactStudyObject(obj map[string]json.RawMessage, maxStudies int) bool {
@@ -422,8 +441,9 @@ func compactStudyObject(obj map[string]json.RawMessage, maxStudies int) bool {
 	if rawList, ok := obj["all_studies"]; ok {
 		var list []json.RawMessage
 		if err := json.Unmarshal(rawList, &list); err == nil {
-			if len(list) > maxStudies {
-				if trimmed, err := json.Marshal(pickStudiesForLLM(list, maxStudies)); err == nil {
+			scored := scoredStudies(list)
+			if len(scored) < len(list) || len(scored) > maxStudies {
+				if trimmed, err := json.Marshal(pickStudiesForLLM(scored, maxStudies)); err == nil {
 					obj["all_studies"] = trimmed
 				}
 			}
@@ -479,11 +499,12 @@ func llmScopeFor(raw []byte) *llmScope {
 	if err := json.Unmarshal(raw, &obj); err != nil {
 		return nil
 	}
-	// scopeOf counts one object's all_studies against the cap.
+	// scopeOf counts one object's scored all_studies against the cap.
 	scopeOf := func(o map[string]json.RawMessage, cap int) llmScopeClaim {
 		var list []json.RawMessage
 		if rawList, ok := o["all_studies"]; ok {
 			_ = json.Unmarshal(rawList, &list)
+			list = scoredStudies(list)
 		}
 		return llmScopeClaim{Available: len(list), Reviewed: min(len(list), cap)}
 	}

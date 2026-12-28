@@ -75,11 +75,13 @@ check("(d) no apk upgrade without a package name (found " + bareUpgrade.length +
 // (golang.org/x/net v0.64.0; was d59f00a93222).
 // Re-pinned on 2026-12-27 for the PP_LIBRARY_COMMIT bump to ab800014eda2
 // (upstream #2708 and #2709; was 7f3626805e1c).
+// Re-pinned on 2026-12-28 for the PP_LIBRARY_COMMIT bump to e8c8cc617784
+// (upstream #2722 and #2724; was 170190a17736).
 const buildStages = lines.slice(0, lastFrom).join("\n") + "\n";
 const hash = crypto.createHash("sha256").update(buildStages).digest("hex");
 check(
   "(e) build stages unchanged (sha256 " + hash.slice(0, 12) + ")",
-  hash === "170190a1773646979af73dc4caef01bd96111445a778cd42649538f59e0e8cc8"
+  hash === "fcd9c9fee91399f44b5218ff5fc83b9f385ed0a1eb2adf667db1b0669d066767"
 );
 
 if (failed) {

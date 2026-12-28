@@ -3,6 +3,22 @@
 All notable changes to Corpova are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-12-28
+
+### Added
+
+- Retraction notices, expressions of concern, corrections and replies are marked "Notice, not a study" or "Reply, not a study" with the reason, and counted next to the retracted works. The CSV, Excel, JSON and BibTeX exports and the MCP results carry the reason too.
+
+### Changed
+
+- The bundled search tool is updated: it keeps notices and replies out of the score, and no longer reads an open-question title as a finding.
+- The AI no longer receives retracted papers, or notices and replies about other papers, as studies.
+
+### Fixed
+
+- A work left out of the score no longer shows "confidence 0.00", and the exports leave that value empty.
+- An unflagged copy of a retracted paper shows on its card and in BibTeX why it was left out.
+
 ## 2026-12-27
 
 ### Changed

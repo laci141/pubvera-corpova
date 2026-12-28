@@ -117,6 +117,11 @@ func mcpRetractedPrefix(n int) string {
 	return fmt.Sprintf("🚩 %d retracted work(s) were kept out of the score; see retraction in studies. ", n)
 }
 
+// mcpNoticesPrefix does the same for notices and replies about other papers.
+func mcpNoticesPrefix(n int) string {
+	return fmt.Sprintf("📄 %d notice(s) or replies about other papers were kept out of the score; see notice_type in studies. ", n)
+}
+
 // mcpInstructions is sent to the client at initialize.
 const mcpInstructions = "Corpova assesses scientific claims against the published literature (OpenAlex) with keyword heuristics: no AI reads the studies and no key is used. " +
 	"Every tool result starts with a notice field: read it first and follow it. " +
@@ -356,14 +361,17 @@ func mcpFit(env any, cut func() bool) (string, error) {
 }
 
 // mcpNotice returns the notice for status, with the 🚩 sentence in front when
-// retracted works were kept out of the score.
-func mcpNotice(status string, retracted int) string {
+// retracted works, or notices and replies, were kept out of the score.
+func mcpNotice(status string, retracted, notices int) string {
 	n := mcpNoticeOK
 	switch status {
 	case "none":
 		n = mcpNoticeNone
 	case "cut":
 		n = mcpNoticeCut
+	}
+	if notices > 0 {
+		n = mcpNoticesPrefix(notices) + n
 	}
 	if retracted > 0 {
 		n = mcpRetractedPrefix(retracted) + n
@@ -377,7 +385,7 @@ func mcpCountsNotice(status string) string {
 	if status == "ok" {
 		return mcpNoticeCountsOK
 	}
-	return mcpNotice(status, 0)
+	return mcpNotice(status, 0, 0)
 }
 
 // mcpStatus is none when there is nothing to show, else ok.
@@ -406,6 +414,8 @@ type cliStudy struct {
 	AbstractTruncated bool            `json:"abstract_truncated"`
 	Retraction        string          `json:"retraction"`
 	RetractionNote    string          `json:"retraction_note"`
+	Notice            string          `json:"notice"`
+	NoticeNote        string          `json:"notice_note"`
 }
 
 // mcpStudy is one study in a result, in this key order.
@@ -424,6 +434,9 @@ type mcpStudy struct {
 	AbstractTruncated bool     `json:"abstract_truncated"`
 	Retraction        string   `json:"retraction"`
 	RetractionNote    string   `json:"retraction_note,omitempty"`
+	// Not "notice": that is the field every result starts with.
+	NoticeType string `json:"notice_type,omitempty"`
+	NoticeNote string `json:"notice_note,omitempty"`
 }
 
 // mcpBrief is one entry of top_supporting or top_refuting.
@@ -502,6 +515,8 @@ func mcpStudies(in []cliStudy) []mcpStudy {
 			AbstractTruncated: clipped || w.AbstractTruncated,
 			Retraction:        w.Retraction,
 			RetractionNote:    w.RetractionNote,
+			NoticeType:        w.Notice,
+			NoticeNote:        w.NoticeNote,
 		})
 	}
 	return out
@@ -548,6 +563,7 @@ type cliConsensusDoc struct {
 	Inconclusive      int        `json:"inconclusive"`
 	TotalCitations    int        `json:"total_citations"`
 	RetractedExcluded int        `json:"retracted_excluded"`
+	NoticesExcluded   int        `json:"notices_excluded"`
 	StanceMethod      string     `json:"stance_method"`
 	RelevanceGate     string     `json:"relevance_gate"`
 	TopSupporting     []cliStudy `json:"top_supporting"`
@@ -573,6 +589,7 @@ type mcpClaimData struct {
 	Inconclusive      int        `json:"inconclusive"`
 	TotalCitations    int        `json:"total_citations"`
 	RetractedExcluded int        `json:"retracted_excluded,omitempty"`
+	NoticesExcluded   int        `json:"notices_excluded,omitempty"`
 	StanceMethod      string     `json:"stance_method"`
 	RelevanceGate     string     `json:"relevance_gate"`
 	CLINote           string     `json:"cli_note"`
@@ -597,6 +614,7 @@ func mcpClaimDataOf(d cliConsensusDoc) mcpClaimData {
 		Inconclusive:      d.Inconclusive,
 		TotalCitations:    d.TotalCitations,
 		RetractedExcluded: d.RetractedExcluded,
+		NoticesExcluded:   d.NoticesExcluded,
 		StanceMethod:      d.StanceMethod,
 		RelevanceGate:     d.RelevanceGate,
 		CLINote:           d.Note,
@@ -637,14 +655,14 @@ func mcpAssessText(out []byte) (text, status string, err error) {
 	}
 	env := mcpAssessEnvelope{mcpClaimData: mcpClaimDataOf(doc)}
 	env.Status = mcpStatus(len(env.Studies) == 0)
-	env.Notice = mcpNotice(env.Status, env.RetractedExcluded)
+	env.Notice = mcpNotice(env.Status, env.RetractedExcluded, env.NoticesExcluded)
 	text, err = mcpFit(&env, func() bool {
 		if len(env.Studies) == 0 {
 			return false
 		}
 		env.Studies = env.Studies[:len(env.Studies)-1]
 		env.Status = "cut"
-		env.Notice = mcpNotice(env.Status, env.RetractedExcluded)
+		env.Notice = mcpNotice(env.Status, env.RetractedExcluded, env.NoticesExcluded)
 		return true
 	})
 	return text, env.Status, err
@@ -697,14 +715,15 @@ func mcpCompareText(out []byte) (text, status string, err error) {
 		CLINote:         doc.Note,
 	}
 	retracted := env.ClaimA.RetractedExcluded + env.ClaimB.RetractedExcluded
+	notices := env.ClaimA.NoticesExcluded + env.ClaimB.NoticesExcluded
 	env.Status = mcpStatus(len(env.ClaimA.Studies) == 0 && len(env.ClaimB.Studies) == 0)
-	env.Notice = mcpNotice(env.Status, retracted)
+	env.Notice = mcpNotice(env.Status, retracted, notices)
 	text, err = mcpFit(&env, func() bool {
 		if !mcpTrimPair(&env.ClaimA.Studies, &env.ClaimB.Studies) {
 			return false
 		}
 		env.Status = "cut"
-		env.Notice = mcpNotice(env.Status, retracted)
+		env.Notice = mcpNotice(env.Status, retracted, notices)
 		return true
 	})
 	return text, env.Status, err
@@ -779,13 +798,13 @@ func mcpControversyText(out []byte) (text, status string, err error) {
 		CLINote:          doc.Note,
 	}
 	env.Status = mcpStatus(env.StudyCount == 0 && len(env.SupportingSide) == 0 && len(env.RefutingSide) == 0)
-	env.Notice = mcpNotice(env.Status, 0)
+	env.Notice = mcpNotice(env.Status, 0, 0)
 	text, err = mcpFit(&env, func() bool {
 		if !mcpTrimPair(&env.SupportingSide, &env.RefutingSide) {
 			return false
 		}
 		env.Status = "cut"
-		env.Notice = mcpNotice(env.Status, 0)
+		env.Notice = mcpNotice(env.Status, 0, 0)
 		return true
 	})
 	return text, env.Status, err

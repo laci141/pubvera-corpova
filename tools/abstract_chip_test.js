@@ -32,14 +32,15 @@ function extractFunction(name) {
   }
   return null;
 }
-const src = extractFunction("renderStudyCard");
+const helper = extractFunction("isUnscored");
+const src = helper && extractFunction("renderStudyCard");
 check("renderStudyCard found", !!src);
 if (!src) { console.log("\n0/1 passed"); process.exit(1); }
 const ctx = {};
 vm.createContext(ctx);
 vm.runInContext(
   "const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');" +
-  "const num = n => String(n || 0); const fx = n => Number(n).toFixed(2);" + src + ";this.render = renderStudyCard;", ctx);
+  "const num = n => String(n || 0); const fx = n => Number(n).toFixed(2);" + helper + src + ";this.render = renderStudyCard;", ctx);
 const render = ctx.render;
 const base = { title: "T", year: 2020, cited_by_count: 3, design: "meta-analysis", stance: "supporting", stance_confidence: 0.9, doi: "10.1/x" };
 const chipCount = h => (h.match(/>abstract shortened</g) || []).length;
